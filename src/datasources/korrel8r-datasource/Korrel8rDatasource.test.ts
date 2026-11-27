@@ -138,6 +138,94 @@ test("preserves invalid successful graph bodies for diagnosis", async () => {
   });
 });
 
+test.each([
+  { nodes: [{ class: "mock:foo", count: -1 }] },
+  { nodes: [{ class: "mock:foo", count: 1.5 }] },
+  {
+    nodes: [
+      {
+        class: "mock:foo",
+        count: 1,
+        queries: [
+          { query: "x", count: 1, statuses: [{ status: "ok", count: -2 }] },
+        ],
+      },
+    ],
+  },
+  {
+    nodes: [{ class: "mock:foo", count: 1 }],
+    edges: [{ start: "", goal: "mock:foo" }],
+  },
+])(
+  "rejects malformed graph variants while retaining the response: %j",
+  async (body) => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => body,
+    } as Response);
+    const client = Korrel8rDatasource.createClient(
+      {},
+      { proxyUrl: "/proxy/korrel8r" },
+    );
+    await expect(
+      client.graphNeighbors({ queries: ["mock:foo:x"] }),
+    ).rejects.toMatchObject({
+      name: "Korrel8rResponseError",
+      body,
+    });
+  },
+);
+
+test("accepts an empty graph and optional edges", async () => {
+  mockFetch.mockResolvedValue({
+    ok: true,
+    json: async () => ({ nodes: [] }),
+  } as Response);
+  const client = Korrel8rDatasource.createClient(
+    {},
+    { proxyUrl: "/proxy/korrel8r" },
+  );
+  await expect(
+    client.graphNeighbors({ queries: ["mock:foo:x"] }),
+  ).resolves.toEqual({ nodes: [] });
+});
+
+test.each([
+  [{}, { nodes: [] }],
+  [
+    { nodes: null, edges: null },
+    { nodes: [], edges: [] },
+  ],
+  [
+    { nodes: [], edges: null },
+    { nodes: [], edges: [] },
+  ],
+])("accepts an empty graph encoded as %j", async (body, expected) => {
+  mockFetch.mockResolvedValue({ ok: true, json: async () => body } as Response);
+  const client = Korrel8rDatasource.createClient(
+    {},
+    { proxyUrl: "/proxy/korrel8r" },
+  );
+  await expect(
+    client.graphNeighbors({ queries: ["mock:foo:x"] }),
+  ).resolves.toEqual(expected);
+});
+
+test("does not interpret a successful error body as an empty graph", async () => {
+  const body = { error: "query failed" };
+  mockFetch.mockResolvedValue({ ok: true, json: async () => body } as Response);
+  const client = Korrel8rDatasource.createClient(
+    {},
+    { proxyUrl: "/proxy/korrel8r" },
+  );
+  await expect(
+    client.graphNeighbors({ queries: ["mock:foo:x"] }),
+  ).rejects.toMatchObject({
+    name: "Korrel8rResponseError",
+    body,
+  });
+});
+
 test("preserves query parameters on the configured URL", async () => {
   mockFetch.mockResolvedValue({
     ok: true,

@@ -11,7 +11,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isGraph(value: unknown): value is Korrel8rGraph {
   if (!isRecord(value) || !Array.isArray(value.nodes)) return false;
   const validCount = (count: unknown) =>
-    typeof count === "number" && Number.isFinite(count);
+    typeof count === "number" && Number.isSafeInteger(count) && count >= 0;
   const validQueries = (queries: unknown) =>
     queries === undefined ||
     (Array.isArray(queries) &&
@@ -34,6 +34,7 @@ function isGraph(value: unknown): value is Korrel8rGraph {
       (node: unknown) =>
         isRecord(node) &&
         typeof node.class === "string" &&
+        node.class.length > 0 &&
         validCount(node.count) &&
         validQueries(node.queries),
     ) &&
@@ -43,7 +44,9 @@ function isGraph(value: unknown): value is Korrel8rGraph {
           (edge: unknown) =>
             isRecord(edge) &&
             typeof edge.start === "string" &&
+            edge.start.length > 0 &&
             typeof edge.goal === "string" &&
+            edge.goal.length > 0 &&
             (edge.rules === undefined ||
               (Array.isArray(edge.rules) &&
                 edge.rules.every(
@@ -104,9 +107,8 @@ const createClient: DatasourcePlugin<
     url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`;
     url.searchParams.set("rules", "true");
     const bounded = requestSignal(signal);
-    let response: Response;
     try {
-      response = await globalThis.fetch(
+      const response = await globalThis.fetch(
         baseUrl.startsWith("/")
           ? `${url.pathname}${url.search}`
           : url.toString(),
@@ -118,6 +120,35 @@ const createClient: DatasourcePlugin<
           signal: bounded.signal,
         },
       );
+      if (!response.ok) {
+        const text = await response.text();
+        let errorBody: unknown;
+        try {
+          errorBody = JSON.parse(text) as unknown;
+        } catch {
+          // Non-JSON errors (including proxy errors) are shown as text.
+          errorBody = text;
+        }
+        throw new Korrel8rHTTPError(
+          response.status,
+          response.statusText,
+          errorBody,
+          spec.directUrl ? "direct" : "proxy",
+        );
+      }
+      const result: unknown = await response.json();
+      // Korrel8r can omit or null out empty slices. Normalize those before
+      // validating so the renderer always receives arrays.
+      const graph =
+        isRecord(result) && !("error" in result)
+          ? {
+              ...result,
+              nodes: result.nodes == null ? [] : result.nodes,
+              ...(result.edges === null ? { edges: [] } : {}),
+            }
+          : result;
+      if (!isGraph(graph)) throw new Korrel8rResponseError(result);
+      return graph;
     } catch (error) {
       if (bounded.signal.aborted && !signal?.aborted)
         throw new Error("Korrel8r request timed out", { cause: error });
@@ -125,24 +156,6 @@ const createClient: DatasourcePlugin<
     } finally {
       bounded.cleanup();
     }
-    if (!response.ok) {
-      const text = await response.text();
-      let errorBody: unknown;
-      try {
-        errorBody = JSON.parse(text) as unknown;
-      } catch {
-        // Non-JSON errors (including proxy errors) are shown as text.
-        errorBody = text;
-      }
-      throw new Korrel8rHTTPError(
-        response.status,
-        response.statusText,
-        errorBody,
-      );
-    }
-    const result: unknown = await response.json();
-    if (!isGraph(result)) throw new Korrel8rResponseError(result);
-    return result;
   };
 
   return {

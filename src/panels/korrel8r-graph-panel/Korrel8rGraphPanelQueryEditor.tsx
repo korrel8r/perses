@@ -7,6 +7,7 @@ import {
   type Korrel8rGraphPanelOptions,
 } from "./korrel8r-graph-panel-types";
 import { parseGoals } from "./parseGoals";
+import { validQuery } from "./validQuery";
 
 /** Parse an optional whole number >= min; empty or invalid input clears it. */
 function wholeNumber(text: string, min: number): number | undefined {
@@ -29,8 +30,8 @@ export function Korrel8rGraphPanelQueryEditor({
         <TextField
           label="Korrel8r query"
           value={value.startQuery ?? ""}
-          error={(value.startQuery ?? "").trim() === ""}
-          helperText='Starting query, for example k8s:Pod:{namespace="default"}'
+          error={!validQuery(value.startQuery ?? "")}
+          helperText='Use domain:class:selector, for example k8s:Pod:{namespace="default"}'
           onChange={(e) => onChange({ ...value, startQuery: e.target.value })}
           fullWidth
         />

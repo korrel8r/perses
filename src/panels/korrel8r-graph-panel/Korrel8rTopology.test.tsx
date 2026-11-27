@@ -208,6 +208,25 @@ test("uses distinct Material status icons for error, warning and info badges", (
   );
 });
 
+test("refresh shares the view toolbar but uses an icon distinct from reset", () => {
+  const onRefresh = jest.fn();
+  render(<Korrel8rTopology graph={graph} onRefresh={onRefresh} />);
+  const refresh = screen.getByRole("button", {
+    name: "Refresh Korrel8r graph",
+  });
+  const reset = screen.getByRole("button", { name: "Reset View" });
+  const fit = screen.getByRole("button", { name: "Fit to Screen" });
+  expect(refresh.parentElement).toBe(reset.parentElement);
+  expect(refresh.parentElement?.lastElementChild).toBe(refresh);
+  expect(refresh).toHaveClass("MuiIconButton-colorPrimary");
+  const icons = [refresh, reset, fit].map((button) =>
+    button.querySelector("path")?.getAttribute("d"),
+  );
+  expect(new Set(icons).size).toBe(3);
+  fireEvent.click(refresh);
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
 test("direction, zoom and reset controls use the graph chart without navigation", () => {
   const onNodeClick = jest.fn();
   render(<Korrel8rTopology graph={graph} onNodeClick={onNodeClick} />);

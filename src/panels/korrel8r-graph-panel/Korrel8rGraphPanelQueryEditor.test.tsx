@@ -44,6 +44,31 @@ test("switches between neighbor depth and goal classes without losing options", 
   expect(screen.getByLabelText("Neighbor depth")).toHaveValue(2);
 });
 
+test("checks query structure without interpreting the selector", () => {
+  render(<Editor />);
+  const query = screen.getByLabelText("Korrel8r query");
+  for (const invalid of [
+    "",
+    "k8s",
+    "k8s:Pod",
+    ":Pod:selector",
+    "k8s::selector",
+    "k8s:Pod:",
+    "k8s: Pod:x",
+  ]) {
+    fireEvent.change(query, { target: { value: invalid } });
+    expect(query).toHaveAttribute("aria-invalid", "true");
+  }
+  for (const valid of [
+    "k8s:Pod:x",
+    'k8s:Pod:{name="a:b"}',
+    "k8s:Pod:not-a-validated-selector:",
+  ]) {
+    fireEvent.change(query, { target: { value: valid } });
+    expect(query).toHaveAttribute("aria-invalid", "false");
+  }
+});
+
 test("requires a whole-number depth and defaults blank or invalid input to 2", () => {
   const onEdit = jest.fn();
   render(<Editor onEdit={onEdit} />);

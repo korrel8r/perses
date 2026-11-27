@@ -1,6 +1,7 @@
 import {
   Box,
   Chip,
+  Divider,
   IconButton,
   Menu,
   MenuItem,
@@ -38,6 +39,7 @@ import {
 } from "./topologyLayout";
 import type { LayoutDirection } from "./topologyLayout";
 import { TopologyChart } from "./TopologyChart";
+import { GraphRefreshButton } from "./GraphRefreshButton";
 
 export interface TopologyActions {
   onNodeClick?: (node: TopologyNode) => void;
@@ -60,7 +62,11 @@ export function Korrel8rTopology({
   onNodeClick,
   onEdgeClick,
   onQuerySelect,
-}: { graph: TopologyGraph } & TopologyActions): ReactElement {
+  onRefresh,
+}: {
+  graph: TopologyGraph;
+  onRefresh?: () => void;
+} & TopologyActions): ReactElement {
   const theme = useTheme();
   const actions = useContext(TopologyActionsContext);
   const chart = useRef<ECharts>();
@@ -427,12 +433,16 @@ export function Korrel8rTopology({
             aria-label="Fit to Screen"
             onClick={fitToScreen}
           >
-            ⊡
+            <SvgIcon fontSize="small">
+              <path d="M4 10V4h6v2H6v4H4zm10-6h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
+            </SvgIcon>
           </IconButton>
         </Tooltip>
         <Tooltip title="Reset View">
           <IconButton size="small" aria-label="Reset View" onClick={resetView}>
-            ↺
+            <SvgIcon fontSize="small">
+              <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z" />
+            </SvgIcon>
           </IconButton>
         </Tooltip>
         <Tooltip title="Toggle layout direction">
@@ -446,6 +456,12 @@ export function Korrel8rTopology({
             ⇄
           </IconButton>
         </Tooltip>
+        {onRefresh && (
+          <>
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+            <GraphRefreshButton onRefresh={onRefresh} />
+          </>
+        )}
       </Stack>
       <Menu
         open={menu !== null}

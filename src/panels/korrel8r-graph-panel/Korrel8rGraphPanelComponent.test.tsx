@@ -75,6 +75,32 @@ test("waits for a query before requesting a graph", () => {
   expect(getDatasourceClient).not.toHaveBeenCalled();
 });
 
+test("does not request a graph for malformed queries", () => {
+  for (const startQuery of [
+    "mock",
+    "mock:foo",
+    "mock::x",
+    "mock:foo:",
+    ":foo:x",
+    "mock: foo:x",
+  ]) {
+    const panel = showPanel({ startQuery });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "domain:class:selector",
+    );
+    expect(getDatasourceClient).not.toHaveBeenCalled();
+    expect(graphNeighbors).not.toHaveBeenCalled();
+    expect(graphGoals).not.toHaveBeenCalled();
+    panel.unmount();
+  }
+});
+
+test("does not request goals for a malformed start query", () => {
+  showPanel({ startQuery: "mock:foo", mode: "goals", goals: "mock:bar" });
+  expect(screen.getByRole("status")).toHaveTextContent("domain:class:selector");
+  expect(getDatasourceClient).not.toHaveBeenCalled();
+});
+
 test("shows progress while the first graph request is pending", async () => {
   let resolveGraph!: (graph: { nodes: []; edges: [] }) => void;
   graphNeighbors.mockReturnValue(
@@ -130,6 +156,38 @@ test("shows progress while refreshing an existing graph", async () => {
   await waitFor(() =>
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument(),
   );
+});
+
+test("reports a failed refresh without discarding the previous graph", async () => {
+  graphNeighbors
+    .mockResolvedValueOnce({
+      nodes: [{ class: "mock:foo", count: 1 }],
+      edges: [],
+    })
+    .mockRejectedValueOnce(new Error("Network unavailable"));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+    logger: { log: console.log, warn: console.warn, error: jest.fn() },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <Korrel8rGraphPanelComponent
+        spec={{ startQuery: "mock:foo:x" }}
+        queryResults={[]}
+      />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("img", { name: /1 nodes and 0 edges/ });
+  await act(async () => {
+    await client.invalidateQueries(["query", "Korrel8rGraphPanel"]);
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Korrel8r graph request failed",
+  );
+  expect(
+    screen.getByRole("img", { name: /1 nodes and 0 edges/ }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Full Korrel8r JSON response")).toBeInTheDocument();
 });
 
 test("fetches neighbors in the dashboard time range and displays JSON", async () => {
@@ -359,29 +417,33 @@ test("ignores the unused neighbor depth in goals mode", async () => {
 test("renders an empty graph message while retaining the JSON response", async () => {
   graphNeighbors.mockResolvedValue({ nodes: [], edges: [] });
   showPanel({ startQuery: "mock:foo:x" });
-  expect(
-    await screen.findByText("No nodes found in the Korrel8r graph."),
-  ).toHaveAttribute("role", "status");
+  expect(await screen.findByText("Korrel8r graph is empty.")).toHaveAttribute(
+    "role",
+    "status",
+  );
   expect(screen.getByText("Full Korrel8r JSON response")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Refresh Korrel8r graph" }),
+  ).toBeEnabled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh Korrel8r graph" }),
+  );
+  await waitFor(() => expect(graphNeighbors).toHaveBeenCalledTimes(2));
 });
 
 test.each([undefined, null])(
-  "shows only an informational Empty graph message when nodes are %s",
+  "shows the backend error rather than Empty graph when nodes are %s",
   async (nodes) => {
     graphNeighbors.mockResolvedValue({
       nodes,
       error: "private backend details",
     });
     showPanel({ startQuery: "mock:foo:x" });
-    expect(await screen.findByText("Empty graph")).toBeInTheDocument();
-    const status = screen.getByRole("status");
-    expect(status).toHaveClass("MuiAlert-standardInfo");
-    expect(status.querySelector("svg")).not.toBeNull();
-    expect(status).toHaveTextContent(/^Empty graph$/);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/private backend details/),
-    ).not.toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector("p")?.textContent).toBe(
+      "private backend details",
+    );
+    expect(screen.queryByText("Empty graph")).not.toBeInTheDocument();
     expect(
       screen.queryByText("Full Korrel8r JSON response"),
     ).not.toBeInTheDocument();
@@ -408,9 +470,37 @@ test("displays the complete JSON body of an HTTP error", async () => {
     showPanel({ startQuery: "mock:foo:x" });
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("HTTP 400 Bad Request");
+    expect(alert.querySelector("p")?.textContent).toBe("Bad request");
+    expect(alert.querySelector("details")?.open).toBe(false);
     expect(alert.querySelector("pre")?.textContent).toBe(
       JSON.stringify(body, null, 2),
     );
+  } finally {
+    consoleError.mockRestore();
+  }
+});
+
+test("offers refresh for authentication failures while retaining the response", async () => {
+  const consoleError = jest
+    .spyOn(console, "error")
+    .mockImplementation(() => {});
+  try {
+    graphNeighbors.mockRejectedValueOnce(
+      new Korrel8rHTTPError(401, "Unauthorized", { error: "expired" }),
+    );
+    graphNeighbors.mockResolvedValueOnce({ nodes: [] });
+    showPanel({ startQuery: "mock:foo:x" });
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector("p")?.textContent).toBe("expired");
+    expect(alert).toHaveTextContent("token permissions");
+    expect(alert.querySelector("pre")).toHaveTextContent("expired");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh Korrel8r graph" }),
+    );
+    expect(
+      await screen.findByText("Korrel8r graph is empty."),
+    ).toBeInTheDocument();
+    expect(graphNeighbors).toHaveBeenCalledTimes(2);
   } finally {
     consoleError.mockRestore();
   }
@@ -445,9 +535,9 @@ test("shows non-HTTP errors as JSON too", async () => {
   try {
     getDatasourceClient.mockRejectedValue(new Error("No Korrel8r datasource"));
     showPanel({ startQuery: "mock:foo:x" });
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "No Korrel8r datasource",
-    );
+    expect(
+      (await screen.findByRole("alert")).querySelector("p")?.textContent,
+    ).toBe("No Korrel8r datasource");
   } finally {
     consoleError.mockRestore();
   }

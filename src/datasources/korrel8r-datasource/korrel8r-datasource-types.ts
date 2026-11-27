@@ -36,6 +36,7 @@ export class Korrel8rHTTPError extends Error {
     readonly status: number,
     readonly statusText: string,
     readonly body: unknown,
+    readonly source: "direct" | "proxy" = "direct",
   ) {
     super(`Korrel8r request failed: ${status} ${statusText}`);
     this.name = "Korrel8rHTTPError";
