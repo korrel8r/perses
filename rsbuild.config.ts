@@ -57,10 +57,16 @@ export function createConfig(graphPanelEntry: string) {
           "react-dom": { requiredVersion: "18.2.0", singleton: true },
           echarts: { singleton: true },
           "@mui/material": { singleton: true },
-          "@mui/system": { singleton: true },
+          // Transitive import from Perses components: no root package version to infer.
+          "@mui/system": { requiredVersion: "^6.1.10", singleton: true },
           "@mui/private-theming": { singleton: true },
           "date-fns": { singleton: true },
-          "date-fns-tz": { singleton: true },
+          // Its ESM entry has no package.json for federation to discover.
+          "date-fns-tz": {
+            version: "3.2.0",
+            requiredVersion: "^3.2.0",
+            singleton: true,
+          },
           lodash: { singleton: true },
           "@perses-dev/components": { singleton: true },
           "@perses-dev/plugin-system": { singleton: true },

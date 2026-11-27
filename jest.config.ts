@@ -3,10 +3,12 @@ import type { Config } from '@jest/types';
 const config: Config.InitialOptions = {
   testEnvironment: 'jsdom',
   modulePathIgnorePatterns: ['<rootDir>/dist/'],
-  // @perses-dev/components re-exports ECharts, which ships ESM only, and
-  // imports font CSS that Jest cannot parse.
+  // ECharts ships ESM; stub the components package's editor wrapper in tests.
   transformIgnorePatterns: ['/node_modules/(?!(echarts|zrender)/)'],
-  moduleNameMapper: { '\\.css$': '<rootDir>/src/test-stubs/style-mock.ts' },
+  moduleNameMapper: {
+    '^@perses-dev/components$': '<rootDir>/src/test-stubs/components.tsx',
+    '\\.css$': '<rootDir>/src/test-stubs/style-mock.ts',
+  },
   transform: {
     '^.+\\.[jt]sx?$': [
       '@swc/jest',

@@ -39,7 +39,7 @@ percli plugin --help # check the installed CLI's plugin commands
 
 Alternatively, download `percli` from a matching [Perses release](https://github.com/perses/perses/releases).
 
-Run `make all` before committing. It checks the diff, installs dependencies, runs type-checking, lint, unit and local Korrel8r integration tests, then builds and validates the plugin. It needs Go, `curl`, network access, and a compatible `percli`, but no Perses server. To run checks individually:
+Run `make all` before committing. It runs type-checking, lint, unit and local Korrel8r integration tests, then builds and validates the plugin. It runs `npm ci` only when `node_modules` is missing or `package.json` or `package-lock.json` has changed since the last `make all` install. If you change Node.js versions or modify dependencies outside of Make, remove `node_modules/.deps-installed` to force a clean install on the next run. The full check needs Go, `curl`, network access, and a compatible `percli`, but no Perses server. To run checks individually:
 
 ### Local datasource integration test (no cluster)
 

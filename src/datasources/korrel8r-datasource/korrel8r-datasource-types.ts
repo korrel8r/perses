@@ -1,4 +1,4 @@
-import type { HTTPProxy } from "@perses-dev/core";
+import type { HTTPProxy } from "@perses-dev/spec";
 import type { DatasourceClient } from "@perses-dev/plugin-system";
 
 export interface Korrel8rDatasourceSpec {
