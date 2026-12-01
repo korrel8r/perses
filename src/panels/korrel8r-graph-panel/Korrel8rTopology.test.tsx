@@ -217,8 +217,10 @@ test("refresh shares the view toolbar but uses an icon distinct from reset", () 
   });
   const reset = screen.getByRole("button", { name: "Reset View" });
   const fit = screen.getByRole("button", { name: "Fit to Screen" });
-  expect(refresh.parentElement).toBe(reset.parentElement);
-  expect(refresh.parentElement?.lastElementChild).toBe(refresh);
+  // The refresh button sits in a span so its Tooltip works when disabled.
+  const refreshWrapper = refresh.closest("span");
+  expect(refreshWrapper?.parentElement).toBe(reset.parentElement);
+  expect(refreshWrapper?.parentElement?.lastElementChild).toBe(refreshWrapper);
   expect(refresh).toHaveClass("MuiIconButton-colorPrimary");
   const icons = [refresh, reset, fit].map((button) =>
     button.querySelector("path")?.getAttribute("d"),

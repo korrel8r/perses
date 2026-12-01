@@ -9,7 +9,7 @@
     "build:esm": "swc ./src -d dist/lib --strip-leading-paths --config-file .swcrc",
     "build:types": "tsc --project tsconfig.build.json",
     "lint": "eslint src demo --ext .ts,.tsx",
-    "test": "cross-env LC_ALL=C TZ=UTC jest",
+    "test": "cross-env LC_ALL=C TZ=UTC NODE_ENV=test jest",
     "test:integration": "bash scripts/test-local-korrel8r.sh",
     "type-check": "tsc --noEmit && tsc --project tsconfig.demo.json"
   },

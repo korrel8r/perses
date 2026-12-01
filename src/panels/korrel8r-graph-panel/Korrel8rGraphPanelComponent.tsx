@@ -1,5 +1,4 @@
 import {
-  Alert,
   Box,
   CircularProgress,
   Stack,
@@ -8,7 +7,7 @@ import {
 } from "@mui/material";
 import { useDatasourceStore, useTimeRange } from "@perses-dev/plugin-system";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useMemo } from "react";
 import type {
   Korrel8rDatasourceClient,
@@ -19,7 +18,7 @@ import {
   Korrel8rResponseError,
 } from "../../datasources/korrel8r-datasource/korrel8r-datasource-types";
 import { GraphRefreshButton } from "./GraphRefreshButton";
-import { JsonResponse, JsonText } from "./JsonResponse";
+import { ErrorNotice } from "./ErrorNotice";
 import {
   DEFAULT_NEIGHBOR_DEPTH,
   type Korrel8rGraphPanelProps,
@@ -50,22 +49,40 @@ function errorAdvice(error: Error): string {
   return "Check the datasource URL, network connection, browser CORS, and Perses proxy.";
 }
 
-function LoadingIndicator(): ReactElement {
+/** Dashed circles: a sparse graph, used for loading and empty placeholders. */
+function GraphGlyph(props: { opacity?: number }): ReactElement {
+  const circle = (cx: number, cy: number, r: number): ReactElement => (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={r}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeDasharray="2 2"
+    />
+  );
   return (
-    <div
-      role="status"
-      style={{ display: "flex", alignItems: "center", gap: 8 }}
-    >
-      <CircularProgress size={18} aria-label="Loading Korrel8r graph" />
-      <span>Loading Korrel8r graph…</span>
-    </div>
+    <SvgIcon sx={{ fontSize: 48, opacity: props.opacity }} aria-hidden>
+      {circle(12, 12, 3)}
+      {circle(5, 6, 2)}
+      {circle(19, 6, 2)}
+      {circle(12, 20, 2)}
+    </SvgIcon>
   );
 }
 
-/** Centered placeholder for a valid response with no nodes. */
-function EmptyGraph(): ReactElement {
+/** Centered placeholder with a glyph, heading, and caption. */
+function Placeholder(props: {
+  role?: string;
+  busy?: boolean;
+  gap?: number;
+  children: ReactNode;
+}): ReactElement {
   return (
     <Box
+      role={props.role}
+      aria-busy={props.busy || undefined}
       sx={{
         flex: "1 1 0",
         minHeight: 0,
@@ -73,7 +90,7 @@ function EmptyGraph(): ReactElement {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 0.5,
+        gap: props.gap ?? 0.5,
         m: 1,
         border: 2,
         borderStyle: "dashed",
@@ -83,52 +100,49 @@ function EmptyGraph(): ReactElement {
         textAlign: "center",
       }}
     >
-      <SvgIcon sx={{ fontSize: 48, opacity: 0.6 }} aria-hidden>
-        {/* Dashed nodes: a graph with nothing in it. */}
-        <circle
-          cx="12"
-          cy="12"
-          r="3"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeDasharray="2 2"
+      {props.children}
+    </Box>
+  );
+}
+
+/** Centered placeholder shown while the graph request is in flight. */
+function LoadingGraph(): ReactElement {
+  return (
+    <Placeholder role="status" busy gap={1.5}>
+      {/* Faint graph glyph behind the spinner: the graph is being built. */}
+      <Box sx={{ position: "relative", width: 48, height: 48 }}>
+        <GraphGlyph opacity={0.3} />
+        <CircularProgress
+          size={48}
+          thickness={1.5}
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            color: "primary.main",
+          }}
         />
-        <circle
-          cx="5"
-          cy="6"
-          r="2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeDasharray="2 2"
-        />
-        <circle
-          cx="19"
-          cy="6"
-          r="2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeDasharray="2 2"
-        />
-        <circle
-          cx="12"
-          cy="20"
-          r="2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeDasharray="2 2"
-        />
-      </SvgIcon>
+      </Box>
+      <Typography variant="subtitle1">Loading graph…</Typography>
+      <Typography variant="caption">
+        Querying Korrel8r for related resources.
+      </Typography>
+    </Placeholder>
+  );
+}
+
+/** Centered placeholder for a valid response with no nodes. */
+function EmptyGraph(): ReactElement {
+  return (
+    <Placeholder>
+      <GraphGlyph opacity={0.6} />
       <Typography variant="subtitle1" role="status">
         Graph is empty.
       </Typography>
       <Typography variant="caption">
         No results matched the start query. Try a different query or time range.
       </Typography>
-    </Box>
+    </Placeholder>
   );
 }
 
@@ -204,20 +218,24 @@ export function Korrel8rGraphPanelComponent({
     );
   if (mode === "goals" && goals.length === 0)
     return <div role="status">Set at least one goal class in Query.</div>;
+  const refreshing = isLoading || isFetching;
   const refresh = (
     <Stack
       direction="row"
       justifyContent="flex-end"
       sx={{ bgcolor: "background.paper" }}
     >
-      <GraphRefreshButton onRefresh={() => void refetch()} />
+      <GraphRefreshButton
+        onRefresh={() => void refetch()}
+        loading={refreshing}
+      />
     </Stack>
   );
-  if (isLoading)
+  if (refreshing)
     return (
       <>
         {refresh}
-        <LoadingIndicator />
+        <LoadingGraph />
       </>
     );
   // Never present an error-bearing response as an empty graph, even if a
@@ -245,8 +263,6 @@ export function Korrel8rGraphPanelComponent({
       body.error.trim()
         ? body.error
         : error.message;
-    // OpenShift's router returns an HTML 503 page when a route has no working
-    // backend. Avoid dumping that entire page as the primary error message.
     if (
       isHttpError &&
       error.status === 503 &&
@@ -254,41 +270,30 @@ export function Korrel8rGraphPanelComponent({
       body.includes("Application is not available")
     ) {
       errorNotice = (
-        <div role="alert">
-          <strong>Korrel8r is unavailable (HTTP 503)</strong>
-          <p>
-            The configured Korrel8r route has no available backend. Check the
-            datasource URL and the OpenShift route, service endpoints and pods.
-          </p>
-          <details>
-            <summary>Full server response</summary>
-            <JsonText value={body} />
-          </details>
-        </div>
+        <ErrorNotice
+          title="Korrel8r is unavailable (HTTP 503)"
+          message="The configured Korrel8r route has no available backend. Check the datasource URL and the OpenShift route, service endpoints and pods."
+        />
       );
     } else {
       errorNotice = (
-        <div role="alert">
-          <strong>
-            {isHttpError
+        <ErrorNotice
+          title={
+            isHttpError
               ? `Graph request failed (HTTP ${error.status} ${error.statusText})`
-              : "Korrel8r graph request failed"}
-          </strong>
-          <p>{message}</p>
-          <p>
-            {dataError
+              : "Korrel8r graph request failed"
+          }
+          message={message}
+          advice={
+            dataError
               ? "Check the graph query and datasource configuration."
-              : errorAdvice(error)}
-          </p>
-          <details>
-            <summary>Full error response</summary>
-            <JsonText value={body} />
-          </details>
-        </div>
+              : errorAdvice(error)
+          }
+        />
       );
     }
   }
-  if (errorNotice && (!data || dataError))
+  if (errorNotice)
     return (
       <>
         {refresh}
@@ -306,9 +311,7 @@ export function Korrel8rGraphPanelComponent({
     return (
       <>
         {refresh}
-        <Alert severity="info" role="status">
-          Empty graph
-        </Alert>
+        <EmptyGraph />
       </>
     );
   return (
@@ -322,20 +325,6 @@ export function Korrel8rGraphPanelComponent({
         minHeight: 0,
       }}
     >
-      {errorNotice && <div style={{ flex: "0 0 auto" }}>{errorNotice}</div>}
-      {isFetching && (
-        <div
-          style={{
-            position: "absolute",
-            zIndex: 1,
-            right: 8,
-            bottom: 8,
-            background: "inherit",
-          }}
-        >
-          <LoadingIndicator />
-        </div>
-      )}
       {topology.nodes.length > 0 ? (
         <div style={{ flex: "1 1 0", minHeight: 0 }}>
           <Korrel8rTopology graph={topology} onRefresh={() => void refetch()} />
@@ -346,7 +335,6 @@ export function Korrel8rGraphPanelComponent({
           <EmptyGraph />
         </>
       )}
-      <JsonResponse value={data} />
     </div>
   );
 }

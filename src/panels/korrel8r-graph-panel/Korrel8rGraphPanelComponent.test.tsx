@@ -109,12 +109,8 @@ test("shows progress while the first graph request is pending", async () => {
     }),
   );
   showPanel({ startQuery: "mock:foo:x" });
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "Loading Korrel8r graph",
-  );
-  expect(
-    screen.getByRole("progressbar", { name: "Loading Korrel8r graph" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading graph");
+  expect(screen.getByRole("progressbar")).toBeInTheDocument();
   await waitFor(() => expect(graphNeighbors).toHaveBeenCalledTimes(1));
 
   await act(async () => resolveGraph({ nodes: [], edges: [] }));
@@ -143,22 +139,22 @@ test("shows progress while refreshing an existing graph", async () => {
       />
     </QueryClientProvider>,
   );
-  await screen.findByText("JSON response");
+  await screen.findByText("Graph is empty.");
   act(() => {
     void client.invalidateQueries(["query", "Korrel8rGraphPanel"]);
   });
-  expect(
-    await screen.findByRole("progressbar", { name: "Loading Korrel8r graph" }),
-  ).toBeInTheDocument();
-  // The previous graph remains visible until the new result arrives.
-  expect(screen.getByText("JSON response")).toBeInTheDocument();
+  // The old graph is replaced by the loading placeholder until the new
+  // result arrives.
+  expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+  expect(screen.queryByText("Graph is empty.")).not.toBeInTheDocument();
   await act(async () => resolveRefresh({ nodes: [], edges: [] }));
   await waitFor(() =>
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument(),
   );
+  expect(screen.getByText("Graph is empty.")).toBeInTheDocument();
 });
 
-test("reports a failed refresh without discarding the previous graph", async () => {
+test("replaces the graph with the error when a refresh fails", async () => {
   graphNeighbors
     .mockResolvedValueOnce({
       nodes: [{ class: "mock:foo", count: 1 }],
@@ -184,25 +180,19 @@ test("reports a failed refresh without discarding the previous graph", async () 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Korrel8r graph request failed",
   );
-  expect(
-    screen.getByRole("img", { name: /1 nodes and 0 edges/ }),
-  ).toBeInTheDocument();
-  expect(screen.getByText("JSON response")).toBeInTheDocument();
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
 });
 
-test("fetches neighbors in the dashboard time range and displays JSON", async () => {
+test("fetches neighbors in the dashboard time range", async () => {
   const graph = {
     nodes: [{ class: "mock:foo", count: 1 }],
     edges: [],
-    extra: { nested: ["response fields are not dropped"] },
   };
   graphNeighbors.mockResolvedValue(graph);
   showPanel({ startQuery: " mock:foo:x ", depth: 2, datasourceName: "local" });
 
-  const json = await screen.findByText(/"class": "mock:foo"/);
-  expect(json.textContent).toBe(JSON.stringify(graph, null, 2));
   expect(
-    screen.getByRole("img", { name: /1 nodes and 0 edges/ }),
+    await screen.findByRole("img", { name: /1 nodes and 0 edges/ }),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Zoom In" })).toBeInTheDocument();
   expect(getDatasourceClient).toHaveBeenCalledWith({
@@ -279,10 +269,8 @@ test("requests a goal-directed graph with multiple goal classes", async () => {
     goals: "mock:bar, mock:baz\nmock:qux",
   });
 
-  const json = await screen.findByText(/"goal": "mock:bar"/);
-  expect(json.textContent).toBe(JSON.stringify(graph, null, 2));
   expect(
-    screen.getByRole("img", { name: /2 nodes and 1 edges/ }),
+    await screen.findByRole("img", { name: /2 nodes and 1 edges/ }),
   ).toBeInTheDocument();
   expect(graphGoals).toHaveBeenCalledWith(
     {
@@ -301,7 +289,7 @@ test("requests a goal-directed graph with multiple goal classes", async () => {
 test("applies an optional result limit and defaults an unset depth to 2", async () => {
   graphNeighbors.mockResolvedValue({ nodes: [], edges: [] });
   showPanel({ startQuery: "mock:foo:x", limit: 25 });
-  await screen.findByText("JSON response");
+  await screen.findByText("Graph is empty.");
   expect(graphNeighbors).toHaveBeenCalledWith(
     {
       queries: ["mock:foo:x"],
@@ -325,7 +313,6 @@ test("requests depth 0 to show only the start query results", async () => {
   expect(
     await screen.findByRole("img", { name: /1 nodes and 0 edges/ }),
   ).toBeInTheDocument();
-  await screen.findByText("JSON response");
   expect(graphNeighbors).toHaveBeenCalledWith(
     expect.anything(),
     0,
@@ -379,7 +366,7 @@ test("ignores goal classes in neighbors mode", async () => {
     </QueryClientProvider>
   );
   const { rerender } = render(panel("mock:bar"));
-  await screen.findByText("JSON response");
+  await screen.findByText("Graph is empty.");
 
   rerender(panel("mock:baz"));
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -405,23 +392,20 @@ test("ignores the unused neighbor depth in goals mode", async () => {
     </QueryClientProvider>
   );
   const { rerender } = render(panel(1));
-  expect(await screen.findByText("JSON response")).toBeInTheDocument();
+  expect(await screen.findByText("Graph is empty.")).toBeInTheDocument();
 
   rerender(panel(5));
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(graphGoals).toHaveBeenCalledTimes(1);
 });
 
-test("renders an empty graph message while retaining the JSON response", async () => {
+test("renders an empty graph message", async () => {
   graphNeighbors.mockResolvedValue({ nodes: [], edges: [] });
   showPanel({ startQuery: "mock:foo:x" });
   expect(await screen.findByText("Graph is empty.")).toHaveAttribute(
     "role",
     "status",
   );
-  const footer = screen.getByText("JSON response").closest("details");
-  expect(footer).not.toBeNull();
-  expect(footer?.open).toBe(false);
   expect(
     screen.getByRole("button", { name: "Refresh Korrel8r graph" }),
   ).toBeEnabled();
@@ -429,34 +413,6 @@ test("renders an empty graph message while retaining the JSON response", async (
     screen.getByRole("button", { name: "Refresh Korrel8r graph" }),
   );
   await waitFor(() => expect(graphNeighbors).toHaveBeenCalledTimes(2));
-});
-
-test("copies the JSON response for pasting and reports clipboard errors", async () => {
-  const graph = { nodes: [], edges: [] };
-  graphNeighbors.mockResolvedValue(graph);
-  const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-  const writeText = jest.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: { writeText },
-  });
-  try {
-    showPanel({ startQuery: "mock:foo:x" });
-    await screen.findByText("JSON response");
-    const copy = screen.getByRole("button", { name: "Copy JSON response" });
-    fireEvent.click(copy);
-    expect(writeText).toHaveBeenCalledWith(JSON.stringify(graph, null, 2));
-    await waitFor(() => expect(copy).toHaveAccessibleName("Copied"));
-    writeText.mockRejectedValueOnce(new Error("Clipboard denied"));
-    fireEvent.click(copy);
-    await waitFor(() => expect(copy).toHaveAccessibleName("Copy failed"));
-    Reflect.deleteProperty(navigator, "clipboard");
-    fireEvent.click(copy);
-    expect(copy).toHaveAccessibleName("Copy unavailable");
-  } finally {
-    if (previous) Object.defineProperty(navigator, "clipboard", previous);
-    else Reflect.deleteProperty(navigator, "clipboard");
-  }
 });
 
 test.each([undefined, null])(
@@ -472,7 +428,6 @@ test.each([undefined, null])(
       "private backend details",
     );
     expect(screen.queryByText("Empty graph")).not.toBeInTheDocument();
-    expect(screen.queryByText("JSON response")).not.toBeInTheDocument();
   },
 );
 
@@ -484,7 +439,7 @@ test("waits for goal classes before requesting a goal graph", () => {
   expect(getDatasourceClient).not.toHaveBeenCalled();
 });
 
-test("displays the complete JSON body of an HTTP error", async () => {
+test("shows the backend error message of an HTTP error", async () => {
   const body = { error: "Bad request", details: { invalid: ["start"] } };
   const consoleError = jest
     .spyOn(console, "error")
@@ -497,16 +452,12 @@ test("displays the complete JSON body of an HTTP error", async () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("HTTP 400 Bad Request");
     expect(alert.querySelector("p")?.textContent).toBe("Bad request");
-    expect(alert.querySelector("details")?.open).toBe(false);
-    expect(alert.querySelector("pre")?.textContent).toBe(
-      JSON.stringify(body, null, 2),
-    );
   } finally {
     consoleError.mockRestore();
   }
 });
 
-test("offers refresh for authentication failures while retaining the response", async () => {
+test("offers refresh for authentication failures", async () => {
   const consoleError = jest
     .spyOn(console, "error")
     .mockImplementation(() => {});
@@ -519,7 +470,6 @@ test("offers refresh for authentication failures while retaining the response", 
     const alert = await screen.findByRole("alert");
     expect(alert.querySelector("p")?.textContent).toBe("expired");
     expect(alert).toHaveTextContent("token permissions");
-    expect(alert.querySelector("pre")).toHaveTextContent("expired");
     fireEvent.click(
       screen.getByRole("button", { name: "Refresh Korrel8r graph" }),
     );
@@ -530,7 +480,7 @@ test("offers refresh for authentication failures while retaining the response", 
   }
 });
 
-test("explains an OpenShift route 503 without hiding its raw response", async () => {
+test("explains an OpenShift route 503", async () => {
   const body = "<html><h1>Application is not available</h1></html>";
   const consoleError = jest
     .spyOn(console, "error")
@@ -543,16 +493,12 @@ test("explains an OpenShift route 503 without hiding its raw response", async ()
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Korrel8r is unavailable (HTTP 503)");
     expect(alert).toHaveTextContent("Check the datasource URL");
-    expect(alert).toHaveTextContent("Full server response");
-    expect(alert.querySelector("pre")?.textContent).toBe(
-      JSON.stringify(body, null, 2),
-    );
   } finally {
     consoleError.mockRestore();
   }
 });
 
-test("shows non-HTTP errors as JSON too", async () => {
+test("shows non-HTTP errors", async () => {
   const consoleError = jest
     .spyOn(console, "error")
     .mockImplementation(() => {});
