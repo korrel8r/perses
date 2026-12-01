@@ -1,4 +1,5 @@
 import type { Korrel8rGraph } from "../../datasources/korrel8r-datasource/korrel8r-datasource-types";
+import { sameClass } from "./k8sClass";
 
 // Renderer-neutral model: no Perses, ECharts, or PatternFly dependencies.
 export interface TopologyNode {
@@ -33,12 +34,21 @@ export interface TopologyContext {
   goalClasses?: readonly string[];
 }
 
+/** The "domain:class" of a "domain:class:selector" query. */
+function queryClass(query: string): string {
+  const second = query.indexOf(":", query.indexOf(":") + 1);
+  return second < 0 ? query : query.slice(0, second);
+}
+
 /** Convert Korrel8r's class graph without modifying the response or its ordering. */
 export function toTopologyGraph(
   graph: Korrel8rGraph,
   { startQueries = [], goalClasses = [] }: TopologyContext = {},
 ): TopologyGraph {
-  const goals = new Set(goalClasses);
+  const startClasses = startQueries.map(queryClass);
+  // Start queries and goals may use versionless k8s classes, nodes never do.
+  const matches = (names: readonly string[], fullName: string) =>
+    names.some((name) => sameClass(name, fullName));
   return {
     nodes: graph.nodes.map((node) => ({
       id: node.class,
@@ -50,12 +60,8 @@ export function toTopologyGraph(
         // Keep the renderer model independent of cached API results.
         statuses: (query.statuses ?? []).map((status) => ({ ...status })),
       })),
-      // Korrel8r queries begin with '<class>:'; don't split at the first
-      // colon because class names such as 'k8s:Pod' contain colons.
-      isStart: startQueries.some(
-        (query) => query === node.class || query.startsWith(`${node.class}:`),
-      ),
-      isGoal: goals.has(node.class),
+      isStart: matches(startClasses, node.class),
+      isGoal: matches(goalClasses, node.class),
     })),
     edges: (graph.edges ?? []).map((edge, index) => ({
       id: `${edge.start}->${edge.goal}#${index}`,

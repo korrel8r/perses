@@ -52,6 +52,10 @@ export class Korrel8rResponseError extends Error {
 }
 
 export interface Korrel8rDatasourceClient extends DatasourceClient {
+  listDomains(
+    signal?: AbortSignal,
+  ): Promise<Array<{ name: string; description?: string }>>;
+  listClasses(domain: string, signal?: AbortSignal): Promise<string[]>;
   /** Omit depth to use the Korrel8r server default; 0 returns only the start. */
   graphNeighbors(
     start: GraphStart,

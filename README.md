@@ -16,7 +16,7 @@ export KORREL8R_URL=https://<korrel8r-host>:<korrel8r-port> # Korrel8r base URL,
 
 The graph starts with the neighborhood of all ConfigMaps. 
 
-To try another query, select dashboard **Edit** → panel **pencil** → **Query**; choose **Neighbors** or **Goals**, then **Apply** and **Save**. The graph uses the dashboard time range. Expand **Full Korrel8r JSON response** to inspect the data. Node, edge, and query clicks open a demo dialog that may contain sensitive data.
+To try another query, select dashboard **Edit** → panel **pencil** → **Query**; choose **Neighbors** or **Goals**, then **Apply** and **Save**. The graph uses the dashboard time range. Expand **JSON response** to inspect the data, or use the adjacent copy button to copy it for pasting elsewhere. Node, edge, and query clicks open a demo dialog that may contain sensitive data.
 
 ## Status
 

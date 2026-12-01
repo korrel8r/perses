@@ -141,3 +141,36 @@ test("only marks complete class prefixes as starting nodes", () => {
   );
   expect(topology.nodes.map((node) => node.isStart)).toEqual([false, true]);
 });
+
+test("matches versionless k8s start and goal classes to versioned nodes", () => {
+  const topology = toTopologyGraph(
+    {
+      nodes: [
+        { class: "k8s:Pod.v1", count: 1 },
+        { class: "k8s:PodTemplate.v1", count: 1 },
+        { class: "k8s:Deployment.v1.apps", count: 1 },
+        { class: "k8s:Deployment.v1.other", count: 1 },
+        { class: "log:application", count: 1 },
+      ],
+      edges: [],
+    },
+    {
+      startQueries: ['k8s:Pod:{"name":"a:b"}'],
+      goalClasses: ["k8s:Deployment.apps", "log:application"],
+    },
+  );
+  expect(topology.nodes.map((node) => node.isStart)).toEqual([
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  expect(topology.nodes.map((node) => node.isGoal)).toEqual([
+    false,
+    false,
+    true,
+    false,
+    true,
+  ]);
+});

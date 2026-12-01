@@ -1,4 +1,11 @@
-import { Alert, CircularProgress, Stack } from "@mui/material";
+import {
+  Alert,
+  Box,
+  CircularProgress,
+  Stack,
+  SvgIcon,
+  Typography,
+} from "@mui/material";
 import { useDatasourceStore, useTimeRange } from "@perses-dev/plugin-system";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -12,6 +19,7 @@ import {
   Korrel8rResponseError,
 } from "../../datasources/korrel8r-datasource/korrel8r-datasource-types";
 import { GraphRefreshButton } from "./GraphRefreshButton";
+import { JsonResponse, JsonText } from "./JsonResponse";
 import {
   DEFAULT_NEIGHBOR_DEPTH,
   type Korrel8rGraphPanelProps,
@@ -54,17 +62,73 @@ function LoadingIndicator(): ReactElement {
   );
 }
 
-function JsonText({ value }: { value: unknown }): ReactElement {
+/** Centered placeholder for a valid response with no nodes. */
+function EmptyGraph(): ReactElement {
   return (
-    <pre
-      style={{
-        overflow: "auto",
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere",
+    <Box
+      sx={{
+        flex: "1 1 0",
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 0.5,
+        m: 1,
+        border: 2,
+        borderStyle: "dashed",
+        borderColor: "divider",
+        borderRadius: 1,
+        color: "text.secondary",
+        textAlign: "center",
       }}
     >
-      {JSON.stringify(value, null, 2)}
-    </pre>
+      <SvgIcon sx={{ fontSize: 48, opacity: 0.6 }} aria-hidden>
+        {/* Dashed nodes: a graph with nothing in it. */}
+        <circle
+          cx="12"
+          cy="12"
+          r="3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeDasharray="2 2"
+        />
+        <circle
+          cx="5"
+          cy="6"
+          r="2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeDasharray="2 2"
+        />
+        <circle
+          cx="19"
+          cy="6"
+          r="2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeDasharray="2 2"
+        />
+        <circle
+          cx="12"
+          cy="20"
+          r="2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeDasharray="2 2"
+        />
+      </SvgIcon>
+      <Typography variant="subtitle1" role="status">
+        Graph is empty.
+      </Typography>
+      <Typography variant="caption">
+        No results matched the start query. Try a different query or time range.
+      </Typography>
+    </Box>
   );
 }
 
@@ -279,13 +343,10 @@ export function Korrel8rGraphPanelComponent({
       ) : (
         <>
           {refresh}
-          <div role="status">Korrel8r graph is empty.</div>
+          <EmptyGraph />
         </>
       )}
-      <details style={{ flex: "0 0 auto", maxHeight: "50%", overflow: "auto" }}>
-        <summary>Full Korrel8r JSON response</summary>
-        <JsonText value={data} />
-      </details>
+      <JsonResponse value={data} />
     </div>
   );
 }

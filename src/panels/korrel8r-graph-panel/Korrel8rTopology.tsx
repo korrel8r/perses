@@ -37,7 +37,7 @@ import {
   routeSegmentId,
   topologyCanvasSize,
 } from "./topologyLayout";
-import type { LayoutDirection } from "./topologyLayout";
+import { useLayoutDirection } from "./useLayoutDirection";
 import { TopologyChart } from "./TopologyChart";
 import { GraphRefreshButton } from "./GraphRefreshButton";
 
@@ -73,7 +73,7 @@ export function Korrel8rTopology({
   const viewport = useRef<HTMLDivElement>(null);
   const zoomRef = useRef(1);
   const fitting = useRef(false);
-  const [direction, setDirection] = useState<LayoutDirection>("TB");
+  const [direction, setDirection] = useLayoutDirection();
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [zoomLevel, setZoomLevel] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
@@ -449,9 +449,7 @@ export function Korrel8rTopology({
           <IconButton
             size="small"
             aria-label="Toggle layout direction"
-            onClick={() =>
-              setDirection((value) => (value === "LR" ? "TB" : "LR"))
-            }
+            onClick={() => setDirection(direction === "LR" ? "TB" : "LR")}
           >
             ⇄
           </IconButton>

@@ -96,16 +96,19 @@ const createClient: DatasourcePlugin<
   if (!baseUrl)
     throw new Error("Configure a Korrel8r direct URL or HTTP proxy");
 
+  // Perses's fetch helper discards structured non-2xx response bodies. Use
+  // browser fetch for both graph and metadata requests, via the same proxy
+  // and server-side credentials when a proxy datasource is configured.
+  // GET without a body, POST graph requests with one.
   const request = async (
     path: string,
-    body: unknown,
     signal?: AbortSignal,
-  ): Promise<Korrel8rGraph> => {
-    // Perses's fetch helper throws for non-2xx responses and discards their
-    // structured bodies. Use the browser fetch to preserve the full JSON.
+    body?: unknown,
+  ): Promise<unknown> => {
+    const post = body !== undefined;
     const url = new URL(baseUrl, globalThis.location?.href);
     url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`;
-    url.searchParams.set("rules", "true");
+    if (post) url.searchParams.set("rules", "true");
     const bounded = requestSignal(signal);
     try {
       const response = await globalThis.fetch(
@@ -113,10 +116,11 @@ const createClient: DatasourcePlugin<
           ? `${url.pathname}${url.search}`
           : url.toString(),
         {
-          method: "POST",
-          // Proxy credentials and headers are added by Perses server-side.
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          method: post ? "POST" : "GET",
+          ...(post && {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
           signal: bounded.signal,
         },
       );
@@ -126,8 +130,7 @@ const createClient: DatasourcePlugin<
         try {
           errorBody = JSON.parse(text) as unknown;
         } catch {
-          // Non-JSON errors (including proxy errors) are shown as text.
-          errorBody = text;
+          errorBody = text; // Preserve non-JSON proxy errors too.
         }
         throw new Korrel8rHTTPError(
           response.status,
@@ -136,19 +139,7 @@ const createClient: DatasourcePlugin<
           spec.directUrl ? "direct" : "proxy",
         );
       }
-      const result: unknown = await response.json();
-      // Korrel8r can omit or null out empty slices. Normalize those before
-      // validating so the renderer always receives arrays.
-      const graph =
-        isRecord(result) && !("error" in result)
-          ? {
-              ...result,
-              nodes: result.nodes == null ? [] : result.nodes,
-              ...(result.edges === null ? { edges: [] } : {}),
-            }
-          : result;
-      if (!isGraph(graph)) throw new Korrel8rResponseError(result);
-      return graph;
+      return (await response.json()) as unknown;
     } catch (error) {
       if (bounded.signal.aborted && !signal?.aborted)
         throw new Error("Korrel8r request timed out", { cause: error });
@@ -158,16 +149,59 @@ const createClient: DatasourcePlugin<
     }
   };
 
+  const graphRequest = async (
+    path: string,
+    body: unknown,
+    signal?: AbortSignal,
+  ): Promise<Korrel8rGraph> => {
+    const result = await request(path, signal, body);
+    // Korrel8r can omit or null out empty slices. Normalize those before
+    // validating so the renderer always receives arrays.
+    const graph =
+      isRecord(result) && !("error" in result)
+        ? {
+            ...result,
+            nodes: result.nodes == null ? [] : result.nodes,
+            ...(result.edges === null ? { edges: [] } : {}),
+          }
+        : result;
+    if (!isGraph(graph)) throw new Korrel8rResponseError(result);
+    return graph;
+  };
+
   return {
+    listDomains: async (signal?: AbortSignal) => {
+      const result = await request("/domains", signal);
+      if (
+        !Array.isArray(result) ||
+        !result.every(
+          (d) =>
+            isRecord(d) &&
+            typeof d.name === "string" &&
+            (d.description === undefined || typeof d.description === "string"),
+        )
+      )
+        throw new Korrel8rResponseError(result);
+      return result as Array<{ name: string; description?: string }>;
+    },
+    listClasses: async (domain: string, signal?: AbortSignal) => {
+      const result = await request(
+        `/domain/${encodeURIComponent(domain)}/classes`,
+        signal,
+      );
+      if (!Array.isArray(result) || !result.every((c) => typeof c === "string"))
+        throw new Korrel8rResponseError(result);
+      return result as string[];
+    },
     graphNeighbors: (start: GraphStart, depth?: number, signal?: AbortSignal) =>
       // An omitted depth leaves the default to Korrel8r; 0 is a valid request.
-      request(
+      graphRequest(
         "/graphs/neighbors",
         depth === undefined ? { start } : { start, depth },
         signal,
       ),
     graphGoals: (start: GraphStart, goals: string[], signal?: AbortSignal) =>
-      request("/graphs/goals", { start, goals }, signal),
+      graphRequest("/graphs/goals", { start, goals }, signal),
   };
 };
 

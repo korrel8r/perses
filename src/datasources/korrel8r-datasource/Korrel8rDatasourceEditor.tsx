@@ -11,6 +11,8 @@ const initialSpecProxy: Korrel8rDatasourceSpec = {
       allowedEndpoints: [
         { endpointPattern: "/graphs/neighbors", method: "POST" },
         { endpointPattern: "/graphs/goals", method: "POST" },
+        { endpointPattern: "/domains", method: "GET" },
+        { endpointPattern: "/domain/[^/]+/classes", method: "GET" },
       ],
       url: "",
     },

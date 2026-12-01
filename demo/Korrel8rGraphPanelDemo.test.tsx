@@ -36,6 +36,12 @@ jest.mock(
   }),
 );
 
+// The demo test doesn't exercise editors; avoid loading Perses runtime modules.
+jest.mock(
+  "../src/panels/korrel8r-graph-panel/Korrel8rGraphPanelQueryEditor",
+  () => ({ Korrel8rGraphPanelQueryEditor: () => null }),
+);
+
 test("demo replaces only the panel component and shows callback arguments as text", async () => {
   expect(Korrel8rGraphPanel.PanelComponent).toBe(DemoPanelComponent);
   render(<DemoPanelComponent spec={{}} queryResults={[]} />);

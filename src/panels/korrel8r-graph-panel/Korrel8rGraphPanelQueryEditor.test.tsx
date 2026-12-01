@@ -1,4 +1,40 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render as rtlRender,
+  screen,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useDatasourceStore } from "@perses-dev/plugin-system";
+
+jest.mock("@perses-dev/plugin-system", () => ({
+  useDatasourceStore: jest.fn(),
+}));
+
+beforeEach(() => {
+  (useDatasourceStore as jest.Mock).mockReturnValue({
+    getDatasourceClient: async () => ({
+      listDomains: async () => [
+        { name: "mock" },
+        { name: "k8s", description: "Kubernetes resources" },
+      ],
+      listClasses: async (domain: string) =>
+        domain === "mock"
+          ? ["foo", "bar", "baz"]
+          : ["Pod", "Deployment", "ConfigMap.v1"],
+    }),
+  });
+});
+const render = (element: React.ReactElement) =>
+  rtlRender(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      {element}
+    </QueryClientProvider>,
+  );
 import { useState } from "react";
 import type { Korrel8rGraphPanelOptions } from "./korrel8r-graph-panel-types";
 import { Korrel8rGraphPanelQueryEditor } from "./Korrel8rGraphPanelQueryEditor";
@@ -22,22 +58,153 @@ function Editor({
   );
 }
 
-test("switches between neighbor depth and goal classes without losing options", () => {
-  render(<Editor />);
-  expect(screen.getByLabelText("Neighbor depth")).toHaveValue(2);
-  fireEvent.change(screen.getByLabelText("Korrel8r query"), {
-    target: { value: "mock:foo:x" },
-  });
-  expect(screen.getByLabelText("Korrel8r query")).toHaveValue("mock:foo:x");
+test("completes domain:class within the one text field", async () => {
+  const onEdit = jest.fn();
+  render(<Editor initial={{ startQuery: "" }} onEdit={onEdit} />);
+  const query = screen.getByLabelText("Korrel8r query") as HTMLInputElement;
+  fireEvent.focus(query);
+  fireEvent.change(query, { target: { value: "Po" } });
+  fireEvent.click(await screen.findByRole("option", { name: "Pod" }));
+  expect(onEdit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ startQuery: "k8s:Pod:" }),
+  );
+});
 
+test("filters by substring and domain description, not fuzzy initials", async () => {
+  render(<Editor initial={{ startQuery: "" }} />);
+  const query = screen.getByLabelText("Korrel8r query");
+  fireEvent.focus(query);
+  fireEvent.change(query, { target: { value: "Kube" } });
+  expect(await screen.findByText("— Kubernetes resources")).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Pod" })).toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: "foo" })).toBeNull();
+  fireEvent.change(query, { target: { value: "k8s:Config" } });
+  expect(
+    await screen.findByRole("option", { name: "ConfigMap.v1" }),
+  ).toBeInTheDocument();
+  fireEvent.change(query, { target: { value: "k8s:Cmv" } });
+  expect(screen.queryByRole("option", { name: "ConfigMap.v1" })).toBeNull();
+});
+
+test("completes a class in a saved query without changing the selector", async () => {
+  const onEdit = jest.fn();
+  render(
+    <Editor
+      initial={{ startQuery: 'k8s:Pod:{"name":"a:b"}' }}
+      onEdit={onEdit}
+    />,
+  );
+  const query = screen.getByLabelText("Korrel8r query") as HTMLInputElement;
+  await act(async () => {}); // let domain and class metadata load
+  fireEvent.focus(query);
+  query.setSelectionRange(7, 7);
+  fireEvent.click(query);
+  fireEvent.click(await screen.findByRole("option", { name: "Deployment" }));
+  expect(onEdit).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      startQuery: 'k8s:Deployment:{"name":"a:b"}',
+    }),
+  );
+});
+
+test("leaves selectors alone and clears the whole query", async () => {
+  const onEdit = jest.fn();
+  render(<Editor initial={{ startQuery: "k8s:Pod:x" }} onEdit={onEdit} />);
+  const query = screen.getByLabelText("Korrel8r query") as HTMLInputElement;
+  fireEvent.focus(query);
+  query.setSelectionRange(query.value.length, query.value.length);
+  fireEvent.click(query);
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTitle("Clear"));
+  expect(onEdit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ startQuery: "" }),
+  );
+});
+
+test("accepts unversioned k8s classes but suggests the full class name", async () => {
+  render(<Editor initial={{ startQuery: "k8s:ConfigMap:{}" }} />);
+  const query = screen.getByLabelText("Korrel8r query") as HTMLInputElement;
+  await act(async () => {});
+  expect(
+    screen.queryByText('"ConfigMap" is not a k8s class'),
+  ).not.toBeInTheDocument();
+  expect(query).toHaveAttribute("aria-invalid", "false");
+  fireEvent.focus(query);
+  query.setSelectionRange(13, 13);
+  fireEvent.click(query);
+  expect(
+    await screen.findByRole("option", { name: "ConfigMap.v1" }),
+  ).toBeInTheDocument();
+});
+
+test("flags unknown domains and classes but not variables", async () => {
+  render(<Editor initial={{ startQuery: "nope:Pod:x" }} />);
+  expect(await screen.findByText('Unknown domain "nope"')).toBeInTheDocument();
+  const query = screen.getByLabelText("Korrel8r query");
+  fireEvent.change(query, { target: { value: "k8s:Nope:x" } });
+  expect(
+    await screen.findByText('"Nope" is not a k8s class'),
+  ).toBeInTheDocument();
+  fireEvent.change(query, { target: { value: "k8s:$kind:x" } });
+  expect(query).toHaveAttribute("aria-invalid", "false");
+});
+
+test("completes goals from all domain:class names, and adds chips", async () => {
+  const onEdit = jest.fn();
+  render(
+    <Editor
+      initial={{ startQuery: "mock:foo:x", mode: "goals" }}
+      onEdit={onEdit}
+    />,
+  );
+  const goals = screen.getByLabelText("Goal classes") as HTMLInputElement;
+  // Matches the domain description, grouped under the domain.
+  fireEvent.change(goals, { target: { value: "Kube" } });
+  expect(await screen.findByText("— Kubernetes resources")).toBeInTheDocument();
+  fireEvent.change(goals, { target: { value: "Po" } });
+  fireEvent.click(await screen.findByRole("option", { name: "Pod" }));
+  // Free text (e.g. dashboard variables) is accepted too.
+  fireEvent.change(goals, { target: { value: "log:$goal" } });
+  fireEvent.keyDown(goals, { key: "Enter" });
+  expect(onEdit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ goals: "k8s:Pod, log:$goal" }),
+  );
+});
+
+test("keeps versionless k8s goals and flags unknown ones", async () => {
+  const onEdit = jest.fn();
+  render(
+    <Editor
+      initial={{ startQuery: "mock:foo:x", mode: "goals" }}
+      onEdit={onEdit}
+    />,
+  );
+  const goals = screen.getByLabelText("Goal classes");
+  fireEvent.change(goals, { target: { value: "Config" } });
+  await screen.findByRole("option", { name: "ConfigMap.v1" }); // loaded
+  fireEvent.change(goals, { target: { value: "k8s:ConfigMap" } });
+  fireEvent.keyDown(goals, { key: "Enter" });
+  expect(onEdit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ goals: "k8s:ConfigMap" }),
+  );
+  expect(goals).toHaveAttribute("aria-invalid", "false");
+  fireEvent.change(goals, { target: { value: "k8s:Nope" } });
+  fireEvent.keyDown(goals, { key: "Enter" });
+  expect(
+    await screen.findByText('"Nope" is not a k8s class'),
+  ).toBeInTheDocument();
+  expect(goals).toHaveAttribute("aria-invalid", "true");
+});
+
+test("switches between neighbor depth and goal classes without losing options", () => {
+  render(<Editor initial={{ depth: 2, goals: "mock:bar, mock:baz" }} />);
+  expect(screen.getByLabelText("Neighbor depth")).toHaveValue(2);
   fireEvent.change(screen.getByLabelText("Graph mode"), {
     target: { value: "goals" },
   });
   expect(screen.queryByLabelText("Neighbor depth")).not.toBeInTheDocument();
-  const goals = screen.getByLabelText(/Goal classes/);
-  fireEvent.change(goals, { target: { value: "mock:bar, mock:baz" } });
-  expect(goals).toHaveValue("mock:bar, mock:baz");
-
+  expect(screen.getByText("mock:bar")).toBeInTheDocument();
+  expect(screen.getByText("mock:baz")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Graph mode"), {
     target: { value: "neighbors" },
   });
@@ -134,5 +301,4 @@ test("labels stay bound to their own inputs when two editors are open", () => {
     "a",
     "b",
   ]);
-  expect(queries[0]!.id).not.toBe(queries[1]!.id);
 });

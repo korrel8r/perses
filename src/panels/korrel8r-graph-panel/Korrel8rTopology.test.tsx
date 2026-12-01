@@ -121,6 +121,7 @@ const option = () => mockChartProps.option as ChartOption;
 beforeEach(() => {
   mockDispatch.mockClear();
   mockSetOption.mockClear();
+  localStorage.clear();
 });
 
 test("uses Perses EChart's draggable graph with class icons, count badge, and safe tooltips", () => {
@@ -225,6 +226,17 @@ test("refresh shares the view toolbar but uses an icon distinct from reset", () 
   expect(new Set(icons).size).toBe(3);
   fireEvent.click(refresh);
   expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test("remembers the layout direction across remounts", () => {
+  const first = render(<Korrel8rTopology graph={graph} />);
+  expect(option().series[0].data[1]!.y).toBeGreaterThanOrEqual(100); // TB
+  fireEvent.click(
+    screen.getByRole("button", { name: "Toggle layout direction" }),
+  );
+  first.unmount();
+  render(<Korrel8rTopology graph={graph} />);
+  expect(option().series[0].data[1]!.y).toBe(0); // still LR
 });
 
 test("direction, zoom and reset controls use the graph chart without navigation", () => {

@@ -15,6 +15,53 @@ afterAll(() => {
 });
 beforeEach(() => mockFetch.mockReset());
 
+test("loads domains and domain classes through the proxy", async () => {
+  mockFetch
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => [{ name: "k8s" }],
+    } as Response)
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ["Pod", "Deployment"],
+    } as Response);
+  const client = Korrel8rDatasource.createClient(
+    {},
+    { proxyUrl: "/proxy/korrel8r" },
+  );
+  expect(await client.listDomains()).toEqual([{ name: "k8s" }]);
+  expect(await client.listClasses("k8s")).toEqual(["Pod", "Deployment"]);
+  expect(mockFetch).toHaveBeenNthCalledWith(1, "/proxy/korrel8r/domains", {
+    method: "GET",
+    signal: expect.any(AbortSignal),
+  });
+  expect(mockFetch).toHaveBeenNthCalledWith(
+    2,
+    "/proxy/korrel8r/domain/k8s/classes",
+    { method: "GET", signal: expect.any(AbortSignal) },
+  );
+});
+
+test("preserves a metadata request's proxy 403 response", async () => {
+  const body = { error: "Endpoint not allowed" };
+  mockFetch.mockResolvedValue({
+    ok: false,
+    status: 403,
+    statusText: "Forbidden",
+    text: async () => JSON.stringify(body),
+  } as Response);
+  const client = Korrel8rDatasource.createClient(
+    {},
+    { proxyUrl: "/proxy/korrel8r" },
+  );
+  await expect(client.listDomains()).rejects.toMatchObject({
+    name: "Korrel8rHTTPError",
+    status: 403,
+    body,
+    source: "proxy",
+  });
+});
+
 test("posts a neighbors request to the configured Perses proxy", async () => {
   const graph = { nodes: [], edges: [] };
   mockFetch.mockResolvedValue({
