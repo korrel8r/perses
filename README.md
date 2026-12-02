@@ -31,10 +31,10 @@ This repository explores implementation questions before contributing to [perses
 
 This TypeScript/React plugin uses `cue.mod/` for Perses schemas; it has no `go.mod` or Go SDK.
 
-The Perses CLI (`percli`) is required for the `percli plugin` commands below, but not for the npm checks or build. Its version must match the Perses server it talks to (the `@perses-dev/*` dependencies in `package.json` and the demo's Perses server, currently **v0.55.1**), because plugin registration and schema loading use version-specific APIs. With Go 1.27 or newer:
+The Perses CLI (`percli`) is required for the `percli plugin` commands below, but not for the npm checks or build. Install a version matching the Perses dependencies in `package.json` (currently `v0.55.1`). With Go installed:
 
 ```sh
-go install github.com/perses/perses/cmd/percli@v0.55.1 # requires Go >= 1.27
+go install github.com/perses/perses/cmd/percli@v0.55.1
 percli plugin --help # check the installed CLI's plugin commands
 ```
 
