@@ -1,10 +1,12 @@
 import {
   classOptions,
   completeQuery,
+  domainOf,
   filterClasses,
   goalProblem,
   inSelector,
   isKnownClass,
+  queryClass,
   queryProblem,
 } from "./queryCompletion";
 
@@ -23,6 +25,18 @@ const metadata = {
     ["log", ["application.v1"]],
   ]),
 };
+
+test("domainOf returns the whole name when there is no colon", () => {
+  expect(domainOf("k8s:Pod")).toBe("k8s");
+  expect(domainOf("alerts")).toBe("alerts");
+  expect(domainOf("")).toBe("");
+});
+
+test("queryClass splits at the second colon", () => {
+  expect(queryClass('k8s:Pod:{"name":"a:b"}')).toBe("k8s:Pod");
+  expect(queryClass("k8s:Pod")).toBe("k8s:Pod");
+  expect(queryClass("k8s")).toBe("k8s");
+});
 
 test("finds the selector without splitting selector colons", () => {
   const query = 'k8s:Pod:{"name":"a:b"}';

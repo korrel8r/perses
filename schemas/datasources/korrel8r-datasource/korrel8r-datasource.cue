@@ -3,8 +3,12 @@ package model
 kind: "Korrel8rDatasource"
 spec: #direct | #proxy
 
+// Optional per-request timeout in seconds.
+#timeout: timeoutSeconds?: number & >=1
+
 #direct: close({
   directUrl: string & !=""
+  #timeout
 })
 
 // Proxy shape will be tightened against the Perses HTTPProxy schema when
@@ -17,4 +21,5 @@ spec: #direct | #proxy
       ...
     }
   }
+  #timeout
 })

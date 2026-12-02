@@ -248,7 +248,7 @@ test("direction, zoom and reset controls use the graph chart without navigation"
   expect(onNodeClick).toHaveBeenCalledWith(graph.nodes[0]);
   fireEvent.click(screen.getByRole("button", { name: "Zoom In" }));
   expect(mockSetOption).toHaveBeenCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1.25 })],
+    series: [expect.objectContaining({ id: "korrel8r-topology", zoom: 1.25 })],
   });
   expect(option().series[0]).toHaveProperty("nodeScaleRatio", 1);
   const before = option().series[0].data[1]!;
@@ -263,7 +263,13 @@ test("direction, zoom and reset controls use the graph chart without navigation"
   expect(after.y).toBe(0);
   fireEvent.click(screen.getByRole("button", { name: "Reset View" }));
   expect(mockSetOption).toHaveBeenCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1, center: null })],
+    series: [
+      expect.objectContaining({
+        id: "korrel8r-topology",
+        zoom: 1,
+        center: null,
+      }),
+    ],
   });
   expect(
     screen.getByRole("button", { name: "Fit to Screen" }),
@@ -324,15 +330,21 @@ test("resets live chart zoom when a new graph replaces the old one", () => {
   const { rerender } = render(<Korrel8rTopology graph={graph} />);
   fireEvent.click(screen.getByRole("button", { name: "Zoom In" }));
   expect(mockSetOption).toHaveBeenLastCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1.25 })],
+    series: [expect.objectContaining({ id: "korrel8r-topology", zoom: 1.25 })],
   });
   rerender(<Korrel8rTopology graph={{ ...graph, edges: [] }} />);
   expect(mockSetOption).toHaveBeenLastCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1, center: null })],
+    series: [
+      expect.objectContaining({
+        id: "korrel8r-topology",
+        zoom: 1,
+        center: null,
+      }),
+    ],
   });
   fireEvent.click(screen.getByRole("button", { name: "Zoom In" }));
   expect(mockSetOption).toHaveBeenLastCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1.25 })],
+    series: [expect.objectContaining({ id: "korrel8r-topology", zoom: 1.25 })],
   });
 });
 
@@ -342,7 +354,7 @@ test("zoom scales labels along with graph symbols, including wheel zoom", () => 
   expect(mockSetOption).toHaveBeenLastCalledWith({
     series: [
       expect.objectContaining({
-        type: "graph",
+        id: "korrel8r-topology",
         zoom: 1.25,
         label: expect.objectContaining({
           rich: expect.objectContaining({ name: { fontSize: 15 } }),
@@ -503,7 +515,13 @@ test("fit to screen keeps dragged nodes but reset view restores the layout", () 
   expect(viewport.scrollLeft).toBe(0);
   expect(viewport.scrollTop).toBe(0);
   expect(mockSetOption).toHaveBeenCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1, center: null })],
+    series: [
+      expect.objectContaining({
+        id: "korrel8r-topology",
+        zoom: 1,
+        center: null,
+      }),
+    ],
   });
   expect(option().series[0].data[1]).toMatchObject({ x: 450, y: 300 });
   expect(option().series[0]).toHaveProperty("zoom", 1);
@@ -535,6 +553,31 @@ test("right-click menu shows sorted queries; callbacks are optional and never na
     graph.nodes[0],
     graph.nodes[0]!.queries[1],
   );
+});
+
+test("the right-click menu dismisses on escape and backdrop click", () => {
+  render(<Korrel8rTopology graph={graph} />);
+  const openMenu = () =>
+    act(() =>
+      mockChartProps.onEvents.contextmenu!({
+        dataType: "node",
+        name: "k8s:Pod.v1",
+        event: {
+          event: { preventDefault: jest.fn(), clientX: 20, clientY: 40 },
+        },
+      }),
+    );
+  const menuOpen = () => screen.getByRole("menu", { hidden: false });
+
+  openMenu();
+  expect(menuOpen()).toBeInTheDocument();
+  fireEvent.keyDown(menuOpen(), { key: "Escape" });
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+  openMenu();
+  // Clicking the backdrop (anywhere outside the menu) also dismisses.
+  fireEvent.click(document.querySelector(".MuiBackdrop-root")!);
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 
 test("constrains long menu queries, reveals the full text on focus, and selects the original query", async () => {
@@ -586,7 +629,8 @@ test("constrains long menu queries, reveals the full text on focus, and selects 
   expect(entry!.closest(".MuiPaper-root")).toHaveStyle({
     maxWidth: "min(480px, calc(100vw - 32px))",
   });
-  fireEvent.focus(entry!);
+  // The tooltip wraps the query text, so hovering the text reveals it.
+  fireEvent.mouseOver(screen.getByText(query.query));
   expect(await screen.findByRole("tooltip")).toHaveTextContent(query.query);
   fireEvent.click(entry!);
   expect(onQuerySelect).toHaveBeenCalledWith(node, query);
@@ -644,10 +688,14 @@ test("copy icon copies the full query without selecting it or closing the menu",
     expect(writeText).toHaveBeenCalledWith(query);
     expect(onQuerySelect).not.toHaveBeenCalled();
     expect(screen.getAllByRole("menuitem")).toHaveLength(2);
-    await waitFor(() => expect(copy).toHaveAccessibleName("Copied"));
+    // The button's accessible name is stable; the live region announces.
+    await waitFor(() => expect(screen.getByText("Copied")).toBeInTheDocument());
+    expect(copy).toHaveAccessibleName("Copy query");
     writeText.mockRejectedValueOnce(new Error("Clipboard denied"));
     fireEvent.click(copy);
-    await waitFor(() => expect(copy).toHaveAccessibleName("Copy failed"));
+    await waitFor(() =>
+      expect(screen.getByText("Copy failed")).toBeInTheDocument(),
+    );
     expect(onQuerySelect).not.toHaveBeenCalled();
   } finally {
     getBoundingClientRect.mockRestore();

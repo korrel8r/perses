@@ -1,12 +1,18 @@
 import type { DatasourcePlugin } from "@perses-dev/plugin-system";
 import {
+  DEFAULT_REQUEST_TIMEOUT_SECONDS,
+  isErrorBody,
+  isRecord,
   Korrel8rHTTPError,
   Korrel8rResponseError,
 } from "./korrel8r-datasource-types";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+import type {
+  GraphStart,
+  Korrel8rDatasourceClient,
+  Korrel8rDatasourceSpec,
+  Korrel8rGraph,
+} from "./korrel8r-datasource-types";
+import { Korrel8rDatasourceEditor } from "./Korrel8rDatasourceEditor";
 
 function isGraph(value: unknown): value is Korrel8rGraph {
   if (!isRecord(value) || !Array.isArray(value.nodes)) return false;
@@ -57,9 +63,12 @@ function isGraph(value: unknown): value is Korrel8rGraph {
   );
 }
 
-const REQUEST_TIMEOUT_MS = 30000;
+const REQUEST_TIMEOUT_MS = DEFAULT_REQUEST_TIMEOUT_SECONDS * 1000;
 
-function requestSignal(signal?: AbortSignal): {
+function requestSignal(
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): {
   signal: AbortSignal;
   cleanup: () => void;
 } {
@@ -69,7 +78,7 @@ function requestSignal(signal?: AbortSignal): {
   else signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(
     () => controller.abort(new Error("Korrel8r request timed out")),
-    REQUEST_TIMEOUT_MS,
+    timeoutMs,
   );
   return {
     signal: controller.signal,
@@ -79,13 +88,6 @@ function requestSignal(signal?: AbortSignal): {
     },
   };
 }
-import type {
-  GraphStart,
-  Korrel8rDatasourceClient,
-  Korrel8rDatasourceSpec,
-  Korrel8rGraph,
-} from "./korrel8r-datasource-types";
-import { Korrel8rDatasourceEditor } from "./Korrel8rDatasourceEditor";
 
 // Configure the datasource URL to point at the Korrel8r API v1alpha1 root.
 const createClient: DatasourcePlugin<
@@ -95,6 +97,11 @@ const createClient: DatasourcePlugin<
   const baseUrl = spec.directUrl || options.proxyUrl;
   if (!baseUrl)
     throw new Error("Configure a Korrel8r direct URL or HTTP proxy");
+  // A bad spec value (fraction, zero, negative) falls back to the default.
+  const timeoutMs =
+    Number.isSafeInteger(spec.timeoutSeconds) && spec.timeoutSeconds! > 0
+      ? spec.timeoutSeconds! * 1000
+      : REQUEST_TIMEOUT_MS;
 
   // Perses's fetch helper discards structured non-2xx response bodies. Use
   // browser fetch for both graph and metadata requests, via the same proxy
@@ -109,7 +116,7 @@ const createClient: DatasourcePlugin<
     const url = new URL(baseUrl, globalThis.location?.href);
     url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`;
     if (post) url.searchParams.set("rules", "true");
-    const bounded = requestSignal(signal);
+    const bounded = requestSignal(signal, timeoutMs);
     try {
       const response = await globalThis.fetch(
         baseUrl.startsWith("/")
@@ -142,7 +149,10 @@ const createClient: DatasourcePlugin<
       return (await response.json()) as unknown;
     } catch (error) {
       if (bounded.signal.aborted && !signal?.aborted)
-        throw new Error("Korrel8r request timed out", { cause: error });
+        throw new Error(
+          `Korrel8r request timed out after ${Math.round(timeoutMs / 1000)} seconds`,
+          { cause: error },
+        );
       throw error;
     } finally {
       bounded.cleanup();
@@ -158,11 +168,11 @@ const createClient: DatasourcePlugin<
     // Korrel8r can omit or null out empty slices. Normalize those before
     // validating so the renderer always receives arrays.
     const graph =
-      isRecord(result) && !("error" in result)
+      isRecord(result) && !isErrorBody(result)
         ? {
             ...result,
             nodes: result.nodes == null ? [] : result.nodes,
-            ...(result.edges === null ? { edges: [] } : {}),
+            ...(result.edges == null ? { edges: [] } : {}),
           }
         : result;
     if (!isGraph(graph)) throw new Korrel8rResponseError(result);

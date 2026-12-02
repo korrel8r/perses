@@ -234,17 +234,21 @@ test("accepts an empty graph and optional edges", async () => {
   );
   await expect(
     client.graphNeighbors({ queries: ["mock:foo:x"] }),
-  ).resolves.toEqual({ nodes: [] });
+  ).resolves.toEqual({ nodes: [], edges: [] });
 });
 
 test.each([
-  [{}, { nodes: [] }],
+  [{}, { nodes: [], edges: [] }],
   [
     { nodes: null, edges: null },
     { nodes: [], edges: [] },
   ],
   [
     { nodes: [], edges: null },
+    { nodes: [], edges: [] },
+  ],
+  [
+    { nodes: null, edges: undefined },
     { nodes: [], edges: [] },
   ],
 ])("accepts an empty graph encoded as %j", async (body, expected) => {
@@ -305,5 +309,68 @@ test("preserves non-JSON HTTP errors as text", async () => {
   ).rejects.toMatchObject({
     status: 502,
     body: "upstream unavailable",
+  });
+});
+
+describe("request timeout", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    // A fetch that only settles when its AbortSignal fires, like the browser's.
+    mockFetch.mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }) as Promise<Response>,
+    );
+  });
+  afterEach(() => jest.useRealTimers());
+
+  test("aborts a hanging request after the configured timeout", async () => {
+    const client = Korrel8rDatasource.createClient(
+      { directUrl: "http://korrel8r:8080", timeoutSeconds: 5 },
+      {},
+    );
+    const pending = client.listDomains();
+    const failure = expect(pending).rejects.toThrow(
+      "Korrel8r request timed out after 5 seconds",
+    );
+    jest.advanceTimersByTime(5000);
+    await failure;
+  });
+
+  test("waits for the 60-second default, not the configured timeout", async () => {
+    const client = Korrel8rDatasource.createClient(
+      { directUrl: "http://korrel8r:8080" },
+      {},
+    );
+    let rejected = false;
+    const pending = client.listDomains().catch((error: Error) => {
+      rejected = true;
+      throw error;
+    });
+    jest.advanceTimersByTime(59999);
+    expect(rejected).toBe(false);
+    const failure = expect(pending).rejects.toThrow(
+      "Korrel8r request timed out after 60 seconds",
+    );
+    jest.advanceTimersByTime(1);
+    await failure;
+  });
+
+  test("falls back to the default for invalid timeout values", async () => {
+    for (const timeoutSeconds of [0, -5, 1.5]) {
+      const client = Korrel8rDatasource.createClient(
+        { directUrl: "http://korrel8r:8080", timeoutSeconds },
+        {},
+      );
+      const pending = client.listDomains();
+      const failure = expect(pending).rejects.toThrow(
+        "Korrel8r request timed out after 60 seconds",
+      );
+      jest.advanceTimersByTime(60000);
+      await failure;
+    }
   });
 });

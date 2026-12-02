@@ -5,7 +5,6 @@ import { SVGRenderer } from "echarts/renderers";
 import type { Theme } from "@mui/material";
 import { listenForNodeDrags } from "./TopologyChart";
 import {
-  layoutTopology,
   layoutTopologyWithRoutes,
   topologyCanvasSize,
   topologySpan,
@@ -102,6 +101,35 @@ test("tracks a node after dragging it beyond the canvas edge", () => {
   expect(moved).toHaveBeenCalledWith("k8s:Pod.v1", { x: -400, y: 600 });
   zrHandlers.get("dragend")!({ target: { x: 0, y: 0 } });
   expect(moved).toHaveBeenCalledTimes(1);
+});
+
+test("ignores drags armed by a non-left mousedown, such as a right-click", () => {
+  type Handler = (event: {
+    name?: string;
+    dataType?: string;
+    event?: { button?: number };
+    target?: { x: number; y: number; draggable?: boolean; parent?: unknown };
+  }) => void;
+  const chartHandlers = new Map<string, Handler>();
+  const zrHandlers = new Map<string, Handler>();
+  const instance = {
+    on: (name: string, handler: Handler) => chartHandlers.set(name, handler),
+    getZr: () => ({
+      on: (name: string, handler: Handler) => zrHandlers.set(name, handler),
+    }),
+  } as unknown as ECharts;
+  const moved = jest.fn();
+  listenForNodeDrags(instance, moved);
+  // Right-press opens the context menu; it must not arm a node drag.
+  chartHandlers.get("mousedown")!({
+    name: "k8s:Pod.v1",
+    dataType: "node",
+    event: { button: 2 },
+  });
+  zrHandlers.get("dragend")!({
+    target: { draggable: true, x: 0, y: 0, parent: { x: -400, y: 600 } },
+  });
+  expect(moved).not.toHaveBeenCalled();
 });
 
 // A canvas mock hides missing chart registrations. Render a real ECharts graph
@@ -214,7 +242,7 @@ test("fits a layered graph to a small viewport without clipping the last label",
       { id: "middle-last", source: "Middle", target: "Last", ruleNames: [] },
     ],
   };
-  const positions = layoutTopology(graph, "TB");
+  const positions = layoutTopologyWithRoutes(graph, "TB").positions;
   const natural = topologyCanvasSize(graph, positions);
   const fit = Math.min(1, 100 / natural.width, 80 / natural.height);
   const span = topologySpan(positions);
@@ -286,7 +314,7 @@ test.each(["LR", "TB"] as const)(
         { id: "second-last", source: "Second", target: "Last", ruleNames: [] },
       ],
     };
-    const positions = layoutTopology(graph, direction);
+    const positions = layoutTopologyWithRoutes(graph, direction).positions;
     const size = topologyCanvasSize(graph, positions);
     const span = topologySpan(positions);
     const chart = init(null, undefined, {

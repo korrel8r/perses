@@ -1,6 +1,7 @@
 import type { Theme } from "@mui/material";
 import type { EChartsCoreOption } from "echarts/core";
 import type { TopologyGraph, TopologyNode } from "./toTopologyGraph";
+import { byId } from "./toTopologyGraph";
 import { nodeIcon } from "./nodeIcon";
 import {
   displayCount,
@@ -75,6 +76,9 @@ export function topologyLabelMetrics(fitScale: number, zoom: number) {
   };
 }
 
+/** Identifies the topology series so option merges target it by id. */
+export const TOPOLOGY_SERIES_ID = "korrel8r-topology";
+
 /** Perses supplies the theme and data; only the chart-specific mapping lives here. */
 export function topologyOption(
   graph: TopologyGraph,
@@ -87,8 +91,8 @@ export function topologyOption(
     ReadonlyArray<{ x: number; y: number }>
   > = new Map(),
 ): EChartsCoreOption {
-  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
-  const edges = new Map(graph.edges.map((edge) => [edge.id, edge]));
+  const nodes = byId(graph.nodes);
+  const edges = byId(graph.edges);
   const links = graph.edges.filter(
     (edge) => nodes.has(edge.source) && nodes.has(edge.target),
   );
@@ -174,6 +178,7 @@ export function topologyOption(
     series: [
       {
         type: "graph",
+        id: TOPOLOGY_SERIES_ID,
         layout: "none",
         // Replacing the data after a drag must retain the current wheel zoom.
         zoom,

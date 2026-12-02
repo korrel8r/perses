@@ -29,8 +29,20 @@ function splitQuery(query: string) {
   };
 }
 
-/** The domain of a "domain:class" name. */
-export const domainOf = (name: string) => name.slice(0, name.indexOf(":"));
+/** The "domain:class" of a "domain:class:selector" query. */
+export function queryClass(query: string): string {
+  const parts = splitQuery(query);
+  if (!parts) return query;
+  return parts.rest === undefined
+    ? query
+    : `${parts.domain}:${parts.className}`;
+}
+
+/** The domain of a "domain:class" name; the whole name if it has no colon. */
+export const domainOf = (name: string) => {
+  const colon = name.indexOf(":");
+  return colon < 0 ? name : name.slice(0, colon);
+};
 
 /** All known "domain:class" names, grouped by domain in domain order. */
 export function classOptions(metadata: QueryMetadata): string[] {

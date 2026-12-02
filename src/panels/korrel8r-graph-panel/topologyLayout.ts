@@ -1,5 +1,10 @@
 import * as dagre from "@dagrejs/dagre";
-import type { TopologyGraph, TopologyNode } from "./toTopologyGraph";
+import {
+  byId,
+  type TopologyEdge,
+  type TopologyGraph,
+  type TopologyNode,
+} from "./toTopologyGraph";
 
 export type LayoutDirection = "LR" | "TB";
 
@@ -11,15 +16,16 @@ const TOP_PADDING = 40;
 const BOTTOM_PADDING = 72; // Allow for ECharts' label baseline and rounded font metrics.
 
 export function displayName(node: TopologyNode): string {
-  const name = node.label
+  const full = node.label
     .replace(/^[^:]*:/, "")
     .replace(/\.v\d+.*$/, "")
-    .replace(/[{}]/g, "")
-    .slice(0, 28)
-    .replace(/^./, (character) => character.toUpperCase());
-  return node.id.startsWith("log:") && !/\s+Log$/i.test(name)
-    ? `${name} Log`
-    : name;
+    .replace(/[{}]/g, "");
+  // Truncated names get an ellipsis so distinct classes never look identical.
+  const name = full.length > 28 ? `${full.slice(0, 27)}…` : full;
+  const capped = name.replace(/^./, (character) => character.toUpperCase());
+  return node.id.startsWith("log:") && !/\s+Log$/i.test(capped)
+    ? `${capped} Log`
+    : capped;
 }
 
 export function displayCount(node: TopologyNode): string {
@@ -112,15 +118,59 @@ export function layoutTopologyWithRoutes(
   return { positions, routes };
 }
 
-/** Node-only convenience API for layout consumers that do not render links. */
-export function layoutTopology(
+type Position = { x: number; y: number };
+
+/**
+ * Re-anchor Dagre's bend points onto nodes the user has dragged, stretching
+ * each route linearly between its moved endpoints.
+ */
+export function interpolateRoutes(
   graph: TopologyGraph,
-  direction: LayoutDirection,
-) {
-  return layoutTopologyWithRoutes(graph, direction).positions;
+  layout: RoutedLayout,
+  moved: ReadonlyMap<string, Position>,
+): Map<string, Position[]> {
+  const edges = byId(graph.edges);
+  return new Map(
+    Array.from(layout.routes, ([id, points]) => {
+      const edge = edges.get(id);
+      const start = edge && layout.positions.get(edge.source);
+      const end = edge && layout.positions.get(edge.target);
+      const startMoved = edge && moved.get(edge.source);
+      const endMoved = edge && moved.get(edge.target);
+      return [
+        id,
+        points.map((point, index) => {
+          const t = points.length < 2 ? 0.5 : index / (points.length - 1);
+          return {
+            x:
+              point.x +
+              (1 - t) * ((startMoved?.x ?? start?.x ?? 0) - (start?.x ?? 0)) +
+              t * ((endMoved?.x ?? end?.x ?? 0) - (end?.x ?? 0)),
+            y:
+              point.y +
+              (1 - t) * ((startMoved?.y ?? start?.y ?? 0) - (start?.y ?? 0)) +
+              t * ((endMoved?.y ?? end?.y ?? 0) - (end?.y ?? 0)),
+          };
+        }),
+      ];
+    }),
+  );
 }
 
-type Position = { x: number; y: number };
+/** Map each routed edge segment id back to its edge, for click handling. */
+export function routeSegments(
+  graph: TopologyGraph,
+  routes: ReadonlyMap<string, readonly Position[]>,
+): Map<string, TopologyEdge> {
+  const result = new Map<string, TopologyEdge>();
+  for (const edge of graph.edges) {
+    const count = Math.max(1, (routes.get(edge.id)?.length ?? 2) - 1);
+    for (let index = 0; index < count; index++) {
+      result.set(routeSegmentId(edge.id, index), edge);
+    }
+  }
+  return result;
+}
 
 function bounds(points: Iterable<Position>) {
   let minX = Infinity;
