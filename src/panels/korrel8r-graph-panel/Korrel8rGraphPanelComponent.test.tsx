@@ -232,12 +232,14 @@ test("preserves the topology view when the panel rerenders without new data", as
   await screen.findByRole("img");
   fireEvent.click(screen.getByRole("button", { name: "Zoom In" }));
   expect(mockSetOption).toHaveBeenLastCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1.25 })],
+    series: [expect.objectContaining({ id: "korrel8r-topology", zoom: 1.25 })],
   });
   rerender(panel(200));
   fireEvent.click(screen.getByRole("button", { name: "Zoom In" }));
   expect(mockSetOption).toHaveBeenLastCalledWith({
-    series: [expect.objectContaining({ type: "graph", zoom: 1.5625 })],
+    series: [
+      expect.objectContaining({ id: "korrel8r-topology", zoom: 1.5625 }),
+    ],
   });
 });
 

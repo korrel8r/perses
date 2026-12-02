@@ -1,24 +1,16 @@
-import {
-  Box,
-  CircularProgress,
-  Stack,
-  SvgIcon,
-  Typography,
-} from "@mui/material";
+import { Stack } from "@mui/material";
 import { useDatasourceStore, useTimeRange } from "@perses-dev/plugin-system";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { useMemo } from "react";
 import type {
   Korrel8rDatasourceClient,
   Korrel8rGraph,
 } from "../../datasources/korrel8r-datasource/korrel8r-datasource-types";
-import {
-  Korrel8rHTTPError,
-  Korrel8rResponseError,
-} from "../../datasources/korrel8r-datasource/korrel8r-datasource-types";
-import { GraphRefreshButton } from "./GraphRefreshButton";
 import { ErrorNotice } from "./ErrorNotice";
+import { EmptyGraph, LoadingGraph } from "./GraphPlaceholders";
+import { GraphRefreshButton } from "./GraphRefreshButton";
+import { graphFailure } from "./graphError";
 import {
   DEFAULT_NEIGHBOR_DEPTH,
   type Korrel8rGraphPanelProps,
@@ -28,122 +20,18 @@ import { parseGoals } from "./parseGoals";
 import { toTopologyGraph } from "./toTopologyGraph";
 import { validQuery } from "./validQuery";
 
-function errorAdvice(error: Error): string {
-  if (error instanceof Korrel8rResponseError)
-    return "The response is not a valid graph. Check the Korrel8r API version.";
-  if (error instanceof Korrel8rHTTPError) {
-    if (error.status === 401 || error.status === 403)
-      return error.source === "proxy"
-        ? "Check the Perses proxy Secret, token permissions, and token expiry. The rejection may come from the proxy or Korrel8r."
-        : "Check Korrel8r credentials and token permissions.";
-    if (error.status === 404)
-      return "Check the datasource API URL and proxy endpoint allowlist.";
-    if (error.status === 502 || error.status === 503 || error.status === 504)
-      return "Check the Korrel8r route, service endpoints, pods, and proxy configuration.";
-    if (error.status >= 400 && error.status < 500)
-      return "Check the graph query and datasource configuration.";
-    return "Check the Korrel8r server and Perses proxy logs.";
-  }
-  if (/timed out/i.test(error.message))
-    return "The request timed out. Check Korrel8r and the network, then refresh.";
-  return "Check the datasource URL, network connection, browser CORS, and Perses proxy.";
-}
-
-/** Dashed circles: a sparse graph, used for loading and empty placeholders. */
-function GraphGlyph(props: { opacity?: number }): ReactElement {
-  const circle = (cx: number, cy: number, r: number): ReactElement => (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={r}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeDasharray="2 2"
-    />
-  );
-  return (
-    <SvgIcon sx={{ fontSize: 48, opacity: props.opacity }} aria-hidden>
-      {circle(12, 12, 3)}
-      {circle(5, 6, 2)}
-      {circle(19, 6, 2)}
-      {circle(12, 20, 2)}
-    </SvgIcon>
-  );
-}
-
-/** Centered placeholder with a glyph, heading, and caption. */
-function Placeholder(props: {
-  role?: string;
-  busy?: boolean;
-  gap?: number;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <Box
-      role={props.role}
-      aria-busy={props.busy || undefined}
-      sx={{
-        flex: "1 1 0",
-        minHeight: 0,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: props.gap ?? 0.5,
-        m: 1,
-        border: 2,
-        borderStyle: "dashed",
-        borderColor: "divider",
-        borderRadius: 1,
-        color: "text.secondary",
-        textAlign: "center",
-      }}
-    >
-      {props.children}
-    </Box>
-  );
-}
-
-/** Centered placeholder shown while the graph request is in flight. */
-function LoadingGraph(): ReactElement {
-  return (
-    <Placeholder role="status" busy gap={1.5}>
-      {/* Faint graph glyph behind the spinner: the graph is being built. */}
-      <Box sx={{ position: "relative", width: 48, height: 48 }}>
-        <GraphGlyph opacity={0.3} />
-        <CircularProgress
-          size={48}
-          thickness={1.5}
-          sx={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            color: "primary.main",
-          }}
-        />
-      </Box>
-      <Typography variant="subtitle1">Loading graph…</Typography>
-      <Typography variant="caption">
-        Querying Korrel8r for related resources.
-      </Typography>
-    </Placeholder>
-  );
-}
-
-/** Centered placeholder for a valid response with no nodes. */
-function EmptyGraph(): ReactElement {
-  return (
-    <Placeholder>
-      <GraphGlyph opacity={0.6} />
-      <Typography variant="subtitle1" role="status">
-        Graph is empty.
-      </Typography>
-      <Typography variant="caption">
-        No results matched the start query. Try a different query or time range.
-      </Typography>
-    </Placeholder>
-  );
+/** What the user must fix in the Query tab before a graph can be requested. */
+function configProblem(
+  startQuery: string,
+  mode: "neighbors" | "goals",
+  goals: readonly string[],
+): string | undefined {
+  if (!startQuery) return "Set a Korrel8r query in Query.";
+  if (!validQuery(startQuery))
+    return "Enter a query as domain:class:selector in Query.";
+  if (mode === "goals" && goals.length === 0)
+    return "Set at least one goal class in Query.";
+  return undefined;
 }
 
 export function Korrel8rGraphPanelComponent({
@@ -154,19 +42,31 @@ export function Korrel8rGraphPanelComponent({
   const { absoluteTimeRange } = useTimeRange();
   const startQuery = spec.startQuery?.trim() ?? "";
   const mode = spec.mode ?? "neighbors";
-  const goals = parseGoals(spec.goals ?? "");
-  const datasource = {
-    kind: "Korrel8rDatasource",
-    ...(spec.datasourceName ? { name: spec.datasourceName } : {}),
-  };
-  const graphStart = {
-    queries: [startQuery],
-    constraint: {
-      start: absoluteTimeRange.start.toISOString(),
-      end: absoluteTimeRange.end.toISOString(),
-      ...(spec.limit === undefined ? {} : { limit: spec.limit }),
-    },
-  };
+  // Goals are ignored in neighbors mode. Memoized on the spec string so the
+  // topology below keeps a stable identity across unrelated renders.
+  const goalSpec = mode === "goals" ? (spec.goals ?? "") : "";
+  const goals = useMemo(() => parseGoals(goalSpec), [goalSpec]);
+  const problem = configProblem(startQuery, mode, goals);
+  // Memoized so the query key keeps a stable identity across unrelated
+  // renders (fetch progress, size updates); react-query hashes it either way.
+  const datasource = useMemo(
+    () => ({
+      kind: "Korrel8rDatasource",
+      ...(spec.datasourceName ? { name: spec.datasourceName } : {}),
+    }),
+    [spec.datasourceName],
+  );
+  const graphStart = useMemo(
+    () => ({
+      queries: [startQuery],
+      constraint: {
+        start: absoluteTimeRange.start.toISOString(),
+        end: absoluteTimeRange.end.toISOString(),
+        ...(spec.limit === undefined ? {} : { limit: spec.limit }),
+      },
+    }),
+    [startQuery, absoluteTimeRange, spec.limit],
+  );
   // Include only the options used by this mode in both the request and its key.
   const graphRequest =
     mode === "goals"
@@ -183,9 +83,7 @@ export function Korrel8rGraphPanelComponent({
       graphStart,
       graphRequest,
     ],
-    enabled:
-      validQuery(spec.startQuery ?? "") &&
-      (mode !== "goals" || goals.length > 0),
+    enabled: !problem,
     queryFn: async ({ signal }) => {
       const client =
         await datasourceStore.getDatasourceClient<Korrel8rDatasourceClient>(
@@ -198,143 +96,59 @@ export function Korrel8rGraphPanelComponent({
   });
   // A stable graph identity preserves the user's drag, fit and zoom state on
   // unrelated panel renders (including fetch-progress and size updates).
-  const goalClasses = mode === "goals" ? (spec.goals ?? "") : "";
   const topology = useMemo(
     () =>
       data && Array.isArray(data.nodes)
         ? toTopologyGraph(data, {
             startQueries: [startQuery],
-            goalClasses: parseGoals(goalClasses),
+            goalClasses: goals,
           })
         : undefined,
-    [data, startQuery, goalClasses],
+    [data, startQuery, goals],
   );
 
-  if (!startQuery)
-    return <div role="status">Set a Korrel8r query in Query.</div>;
-  if (!validQuery(spec.startQuery ?? ""))
+  if (problem) return <div role="status">{problem}</div>;
+
+  const refetchGraph = () => void refetch();
+  const loading = isLoading || isFetching;
+  const failure = loading ? undefined : graphFailure(error, data);
+  if (!loading && !failure && topology?.nodes.length)
     return (
-      <div role="status">Enter a query as domain:class:selector in Query.</div>
-    );
-  if (mode === "goals" && goals.length === 0)
-    return <div role="status">Set at least one goal class in Query.</div>;
-  const refreshing = isLoading || isFetching;
-  const refresh = (
-    <Stack
-      direction="row"
-      justifyContent="flex-end"
-      sx={{ bgcolor: "background.paper" }}
-    >
-      <GraphRefreshButton
-        onRefresh={() => void refetch()}
-        loading={refreshing}
-      />
-    </Stack>
-  );
-  if (refreshing)
-    return (
-      <>
-        {refresh}
-        <LoadingGraph />
-      </>
-    );
-  // Never present an error-bearing response as an empty graph, even if a
-  // datasource client bypasses response validation.
-  const dataError =
-    data && "error" in data && typeof data.error === "string"
-      ? new Korrel8rResponseError(data)
-      : undefined;
-  const reportedError = error ?? dataError;
-  let errorNotice: ReactElement | undefined;
-  if (reportedError) {
-    const error = reportedError;
-    const isHttpError = error instanceof Korrel8rHTTPError;
-    const body =
-      (isHttpError || error instanceof Korrel8rResponseError) &&
-      error.body !== "" &&
-      error.body != null
-        ? error.body
-        : { error: error.message };
-    const message =
-      typeof body === "object" &&
-      body !== null &&
-      "error" in body &&
-      typeof body.error === "string" &&
-      body.error.trim()
-        ? body.error
-        : error.message;
-    if (
-      isHttpError &&
-      error.status === 503 &&
-      typeof body === "string" &&
-      body.includes("Application is not available")
-    ) {
-      errorNotice = (
-        <ErrorNotice
-          title="Korrel8r is unavailable (HTTP 503)"
-          message="The configured Korrel8r route has no available backend. Check the datasource URL and the OpenShift route, service endpoints and pods."
-        />
-      );
-    } else {
-      errorNotice = (
-        <ErrorNotice
-          title={
-            isHttpError
-              ? `Graph request failed (HTTP ${error.status} ${error.statusText})`
-              : "Korrel8r graph request failed"
-          }
-          message={message}
-          advice={
-            dataError
-              ? "Check the graph query and datasource configuration."
-              : errorAdvice(error)
-          }
-        />
-      );
-    }
-  }
-  if (errorNotice)
-    return (
-      <>
-        {refresh}
-        {errorNotice}
-      </>
-    );
-  if (!data)
-    return (
-      <>
-        {refresh}
-        <div role="status">No Korrel8r graph response.</div>
-      </>
-    );
-  if (!topology)
-    return (
-      <>
-        {refresh}
-        <EmptyGraph />
-      </>
-    );
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        position: "relative",
-        width: "100%",
-        height: contentDimensions?.height || 340,
-        minHeight: 0,
-      }}
-    >
-      {topology.nodes.length > 0 ? (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          position: "relative",
+          width: "100%",
+          height: contentDimensions?.height || 340,
+          minHeight: 0,
+        }}
+      >
         <div style={{ flex: "1 1 0", minHeight: 0 }}>
-          <Korrel8rTopology graph={topology} onRefresh={() => void refetch()} />
+          <Korrel8rTopology graph={topology} onRefresh={refetchGraph} />
         </div>
+      </div>
+    );
+
+  // Every non-graph state keeps a refresh button above its placeholder.
+  return (
+    <>
+      <Stack
+        direction="row"
+        justifyContent="flex-end"
+        sx={{ bgcolor: "background.paper" }}
+      >
+        <GraphRefreshButton onRefresh={refetchGraph} loading={loading} />
+      </Stack>
+      {loading ? (
+        <LoadingGraph />
+      ) : failure ? (
+        <ErrorNotice {...failure} />
+      ) : !data ? (
+        <div role="status">No Korrel8r graph response.</div>
       ) : (
-        <>
-          {refresh}
-          <EmptyGraph />
-        </>
+        <EmptyGraph />
       )}
-    </div>
+    </>
   );
 }

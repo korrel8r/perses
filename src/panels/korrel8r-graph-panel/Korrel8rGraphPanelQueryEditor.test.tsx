@@ -198,7 +198,7 @@ test("keeps versionless k8s goals and flags unknown ones", async () => {
 
 test("switches between neighbor depth and goal classes without losing options", () => {
   render(<Editor initial={{ depth: 2, goals: "mock:bar, mock:baz" }} />);
-  expect(screen.getByLabelText("Neighbor depth")).toHaveValue(2);
+  expect(screen.getByLabelText("Neighbor depth")).toHaveValue("2");
   fireEvent.change(screen.getByLabelText("Graph mode"), {
     target: { value: "goals" },
   });
@@ -208,7 +208,7 @@ test("switches between neighbor depth and goal classes without losing options", 
   fireEvent.change(screen.getByLabelText("Graph mode"), {
     target: { value: "neighbors" },
   });
-  expect(screen.getByLabelText("Neighbor depth")).toHaveValue(2);
+  expect(screen.getByLabelText("Neighbor depth")).toHaveValue("2");
 });
 
 test("checks query structure without interpreting the selector", () => {
@@ -242,26 +242,37 @@ test("requires a whole-number depth and defaults blank or invalid input to 2", (
   const depth = screen.getByLabelText("Neighbor depth");
 
   expect(depth).toBeRequired();
-  // Blank and invalid input must not remove depth from the panel spec.
+  // Blank keeps the empty draft while the user types a replacement; the spec
+  // keeps the default underneath, and blur restores its display.
   // 0 is valid and returns only the start results.
   fireEvent.change(depth, { target: { value: "" } });
   expect(onEdit).toHaveBeenLastCalledWith({ depth: 2 });
-  expect(depth).toHaveValue(2);
+  expect(depth).toHaveValue("");
+  fireEvent.change(depth, { target: { value: "5" } });
+  expect(onEdit).toHaveBeenLastCalledWith({ depth: 5 });
+  expect(depth).toHaveValue("5");
+  fireEvent.change(depth, { target: { value: "" } });
+  fireEvent.blur(depth);
+  expect(depth).toHaveValue("2");
   fireEvent.change(depth, { target: { value: "0" } });
   expect(onEdit).toHaveBeenLastCalledWith({ depth: 0 });
-  expect(depth).toHaveValue(0);
+  expect(depth).toHaveValue("0");
   fireEvent.change(depth, { target: { value: "-3" } });
-  expect(onEdit).toHaveBeenLastCalledWith({ depth: 0 });
+  expect(onEdit).toHaveBeenLastCalledWith({ depth: 0 }); // Unchanged
+  expect(depth).toHaveAttribute("aria-invalid", "true");
   fireEvent.change(depth, { target: { value: "3" } });
   expect(onEdit).toHaveBeenLastCalledWith({ depth: 3 });
+  expect(depth).toHaveAttribute("aria-invalid", "false");
   fireEvent.change(depth, { target: { value: "1.5" } });
-  expect(onEdit).toHaveBeenLastCalledWith({ depth: 2 });
+  expect(onEdit).toHaveBeenLastCalledWith({ depth: 3 }); // Unchanged
+  fireEvent.change(depth, { target: { value: "1e3" } });
+  expect(onEdit).toHaveBeenLastCalledWith({ depth: 3 }); // Unchanged
 });
 
 test("shows depth 2 for existing panels without a saved depth", () => {
   const onEdit = jest.fn();
   render(<Editor initial={{}} onEdit={onEdit} />);
-  expect(screen.getByLabelText("Neighbor depth")).toHaveValue(2);
+  expect(screen.getByLabelText("Neighbor depth")).toHaveValue("2");
   fireEvent.change(screen.getByLabelText("Result limit"), {
     target: { value: "5" },
   });
@@ -272,15 +283,20 @@ test("sets an optional result limit and clears it when blank", () => {
   const onEdit = jest.fn();
   render(<Editor initial={{ depth: 1 }} onEdit={onEdit} />);
   const limit = screen.getByLabelText("Result limit");
-  expect(limit).toHaveValue(null); // Blank means the server default.
+  expect(limit).toHaveValue(""); // Blank means the server default.
 
   fireEvent.change(limit, { target: { value: "50" } });
   expect(onEdit).toHaveBeenLastCalledWith({ depth: 1, limit: 50 });
   fireEvent.change(limit, { target: { value: "2.5" } });
-  expect(onEdit).toHaveBeenLastCalledWith({ depth: 1, limit: undefined });
+  expect(onEdit).toHaveBeenLastCalledWith({ depth: 1, limit: 50 }); // Unchanged
+  expect(limit).toHaveAttribute("aria-invalid", "true");
+  // Below the minimum is flagged, not silently clamped to 1.
+  fireEvent.change(limit, { target: { value: "0" } });
+  expect(onEdit).toHaveBeenLastCalledWith({ depth: 1, limit: 50 }); // Unchanged
+  expect(limit).toHaveAttribute("aria-invalid", "true");
   fireEvent.change(limit, { target: { value: "" } });
   expect(onEdit).toHaveBeenLastCalledWith({ depth: 1, limit: undefined });
-  expect(limit).toHaveValue(null);
+  expect(limit).toHaveValue("");
 });
 
 test("labels stay bound to their own inputs when two editors are open", () => {

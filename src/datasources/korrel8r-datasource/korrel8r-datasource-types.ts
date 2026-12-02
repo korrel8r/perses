@@ -4,6 +4,27 @@ import type { DatasourceClient } from "@perses-dev/plugin-system";
 export interface Korrel8rDatasourceSpec {
   directUrl?: string;
   proxy?: HTTPProxy;
+  /**
+   * Per-request timeout in seconds. Deep neighbor traversals can take much
+   * longer than the default; raise this for slow clusters.
+   */
+  timeoutSeconds?: number;
+}
+
+/** Used when the datasource spec does not set timeoutSeconds. */
+export const DEFAULT_REQUEST_TIMEOUT_SECONDS = 60;
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * True for Korrel8r's {"error": ...} response body, whatever the HTTP status.
+ * Both the datasource client and the panel's failure handling use this one
+ * guard so they cannot drift on what counts as an error body.
+ */
+export function isErrorBody(value: unknown): value is { error: unknown } {
+  return isRecord(value) && "error" in value;
 }
 
 // Minimal Korrel8r graph API shapes. Extend these as the renderer is implemented.

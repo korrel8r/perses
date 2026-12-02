@@ -20,7 +20,7 @@ To try another query, select dashboard **Edit** → panel **pencil** → **Query
 
 ## Status
 
-**Datasource — prototype:** Supports direct and Perses-proxied requests to Korrel8r `POST /graphs/neighbors` and `POST /graphs/goals` at `/api/v1alpha1`. Direct HTTP has integration tests; proxy authentication, token lifecycle, CORS, and complete API response types need verification.
+**Datasource — prototype:** Supports direct and Perses-proxied requests to Korrel8r `POST /graphs/neighbors` and `POST /graphs/goals` at `/api/v1alpha1`. Requests time out after a per-datasource timeout in seconds (default 30); raise it for deep neighbor searches on slow clusters. Direct HTTP has integration tests; proxy authentication, token lifecycle, CORS, and complete API response types need verification.
 
 **Panel — interactive graph prototype:** A custom Query tab configures neighbor and goal requests. ECharts and Dagre render nodes, routed edges, icons, badges, tooltips, and zoom/pan controls. Optional callbacks supplied by the embedding application handle node, edge, and query actions; the panel does not navigate on its own. The full response and errors are available as JSON. Layout, theme, and icons need refinement.
 
@@ -30,16 +30,16 @@ This repository explores implementation questions before contributing to [perses
 
 This TypeScript/React plugin uses `cue.mod/` for Perses schemas; it has no `go.mod` or Go SDK.
 
-The Perses CLI (`percli`) is required for the `percli plugin` commands below, but not for the npm checks or build. Install a version matching the Perses dependencies in `package.json` (currently `v0.53.0-beta.3`). With Go installed:
+The Perses CLI (`percli`) is required for the `percli plugin` commands below, but not for the npm checks or build. Install a version matching the Perses dependencies in `package.json` (currently `v0.55.1`). With Go installed:
 
 ```sh
-go install github.com/perses/perses/cmd/percli@v0.53.0-beta.3
+go install github.com/perses/perses/cmd/percli@v0.55.1
 percli plugin --help # check the installed CLI's plugin commands
 ```
 
 Alternatively, download `percli` from a matching [Perses release](https://github.com/perses/perses/releases).
 
-Run `make all` before committing. It runs type-checking, lint, unit and local Korrel8r integration tests, then builds and validates the plugin. It runs `npm ci` only when `node_modules` is missing or `package.json` or `package-lock.json` has changed since the last `make all` install. If you change Node.js versions or modify dependencies outside of Make, remove `node_modules/.deps-installed` to force a clean install on the next run. The full check needs Go, `curl`, network access, and a compatible `percli`, but no Perses server. To run checks individually:
+Run `make all` before committing. It runs type-checking, lint, unit and local Korrel8r integration tests, then builds and validates the plugin. It runs `npm ci` only when `node_modules` is missing or `package.json` or `package-lock.json` has changed since the last `make all` install. If you change Node.js versions or modify dependencies outside of Make, remove `node_modules/.deps-installed` to force a clean install on the next run (or run `make clean`, which also removes build artifacts). The full check needs Go, `curl`, network access, and a compatible `percli`, but no Perses server. To run checks individually:
 
 ### Local datasource integration test (no cluster)
 

@@ -4,6 +4,7 @@ import { useDatasourceStore } from "@perses-dev/plugin-system";
 import type { OptionsEditorProps } from "@perses-dev/plugin-system";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { WholeNumberField } from "../../components/WholeNumberField";
 import type { Korrel8rDatasourceClient } from "../../datasources/korrel8r-datasource/korrel8r-datasource-types";
 import {
   DEFAULT_NEIGHBOR_DEPTH,
@@ -16,13 +17,6 @@ import { parseGoals } from "./parseGoals";
 import { validQuery } from "./validQuery";
 
 const STALE_MS = 5 * 60 * 1000;
-
-/** Parse an optional whole number >= min; empty or invalid input clears it. */
-function wholeNumber(text: string, min: number): number | undefined {
-  if (text.trim() === "") return undefined;
-  const value = Number(text);
-  return Number.isSafeInteger(value) ? Math.max(min, value) : undefined;
-}
 
 /** Load domain and class metadata through the same datasource as the graph. */
 function useKorrel8rMetadata(datasourceName?: string) {
@@ -127,32 +121,22 @@ export function Korrel8rGraphPanelQueryEditor({
               metadata={metadata}
             />
           ) : (
-            <TextField
+            <WholeNumberField
               label="Neighbor depth"
-              type="number"
-              inputProps={{ min: 0, required: true }}
               value={value.depth ?? DEFAULT_NEIGHBOR_DEPTH}
+              emptyValue={DEFAULT_NEIGHBOR_DEPTH}
+              min={0}
+              required
               helperText="Correlation steps from the start, 0 returns only the start results"
-              onChange={(e) =>
-                onChange({
-                  ...value,
-                  depth:
-                    wholeNumber(e.target.value, 0) ?? DEFAULT_NEIGHBOR_DEPTH,
-                })
-              }
-              fullWidth
+              onChange={(depth) => onChange({ ...value, depth })}
             />
           )}
-          <TextField
+          <WholeNumberField
             label="Result limit"
-            type="number"
-            inputProps={{ min: 1 }}
-            value={value.limit ?? ""}
+            value={value.limit}
+            min={1}
             helperText="Maximum results per query; blank is unlimited"
-            onChange={(e) =>
-              onChange({ ...value, limit: wholeNumber(e.target.value, 1) })
-            }
-            fullWidth
+            onChange={(limit) => onChange({ ...value, limit })}
           />
         </Stack>
       </OptionsEditorGroup>

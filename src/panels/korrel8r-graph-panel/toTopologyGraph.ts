@@ -1,5 +1,6 @@
 import type { Korrel8rGraph } from "../../datasources/korrel8r-datasource/korrel8r-datasource-types";
 import { sameClass } from "./k8sClass";
+import { queryClass } from "./queryCompletion";
 
 // Renderer-neutral model: no Perses, ECharts, or PatternFly dependencies.
 export interface TopologyNode {
@@ -34,10 +35,11 @@ export interface TopologyContext {
   goalClasses?: readonly string[];
 }
 
-/** The "domain:class" of a "domain:class:selector" query. */
-function queryClass(query: string): string {
-  const second = query.indexOf(":", query.indexOf(":") + 1);
-  return second < 0 ? query : query.slice(0, second);
+/** Key a list of {id} items by id, for lookup during event handling. */
+export function byId<T extends { id: string }>(
+  items: readonly T[],
+): Map<string, T> {
+  return new Map(items.map((item) => [item.id, item]));
 }
 
 /** Convert Korrel8r's class graph without modifying the response or its ordering. */

@@ -10,7 +10,7 @@
           "display": { "name": "Dummy" },
           "plugin": {
             "kind": "Korrel8rGraphPanel",
-            "spec": { "startQuery": "k8s:ConfigMap:{}", "depth": 1 }
+            "spec": { "startQuery": "k8s:ConfigMap:{}" }
           }
         }
       }

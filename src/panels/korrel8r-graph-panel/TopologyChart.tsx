@@ -35,7 +35,10 @@ export function listenForNodeDrags(
 ): void {
   let draggedNode: string | undefined;
   instance.on("mousedown", (event) => {
-    draggedNode = event.dataType === "node" ? event.name : undefined;
+    // Only the left button drags; a right-press opens the context menu.
+    const button = (event.event as { button?: number } | undefined)?.button;
+    draggedNode =
+      event.dataType === "node" && (button ?? 0) === 0 ? event.name : undefined;
   });
   instance.getZr().on("dragend", (event) => {
     // ZRender drags the child image/path. ECharts stores the position on
@@ -71,12 +74,30 @@ export function TopologyChart({
 }): ReactElement {
   const container = useRef<HTMLDivElement>(null);
   const events = useRef({ onClick, onContextMenu, onRoam, onNodeMoved });
-  events.current = { onClick, onContextMenu, onRoam, onNodeMoved };
+  // Sync after commit, not during render: a concurrent-mode render may be
+  // discarded, and only committed handlers should reach the chart.
+  useLayoutEffect(() => {
+    events.current = { onClick, onContextMenu, onRoam, onNodeMoved };
+  });
 
   useLayoutEffect(() => {
     if (!container.current) return;
     const instance = init(container.current);
     chart.current = instance;
+    // ZRender's Draggable starts a drag on mousedown of any button. A
+    // right-press that opens the context menu would leave that drag armed:
+    // once the menu closes, the next mousemove over the canvas drifts the
+    // node and the eventual mouseup commits the move. Stop non-left
+    // mousedowns from reaching ZRender; the contextmenu event is separate
+    // and still opens the menu.
+    const stopNonLeftMousedown = (event: MouseEvent) => {
+      if (
+        event.button !== 0 &&
+        container.current?.contains(event.target as Node)
+      )
+        event.stopPropagation();
+    };
+    window.addEventListener("mousedown", stopNonLeftMousedown, true);
     instance.on("click", (event) => events.current.onClick(event));
     instance.on("contextmenu", (event) => events.current.onContextMenu(event));
     instance.on("graphroam", (event) =>
@@ -93,6 +114,7 @@ export function TopologyChart({
         : new ResizeObserver(() => instance.resize());
     observer?.observe(container.current);
     return () => {
+      window.removeEventListener("mousedown", stopNonLeftMousedown, true);
       observer?.disconnect();
       instance.dispose();
       chart.current = undefined;

@@ -1,10 +1,17 @@
 import {
   displayName,
-  layoutTopology,
+  interpolateRoutes,
+  layoutTopologyWithRoutes,
   nodeLabelWidth,
+  routeSegmentId,
+  routeSegments,
   topologyCanvasSize,
 } from "./topologyLayout";
 import type { TopologyGraph } from "./toTopologyGraph";
+
+// Tests only need positions; routes are covered separately below.
+const layoutTopology = (graph: TopologyGraph, direction: "LR" | "TB") =>
+  layoutTopologyWithRoutes(graph, direction).positions;
 
 const node = (id: string, isStart = false) => ({
   id,
@@ -23,6 +30,17 @@ test("capitalizes display labels and appends Log only for the log domain", () =>
   expect(displayName(node("other:thing"))).toBe("Thing");
   expect(nodeLabelWidth(node("log:application"))).toBeGreaterThan(
     nodeLabelWidth(node("k8s:application")),
+  );
+});
+
+test("truncates long display labels with an ellipsis", () => {
+  const long = "x".repeat(40);
+  expect(displayName(node(`k8s:${long}`))).toBe(
+    `X`.concat(long.slice(1, 27), "…"),
+  );
+  // A name at the limit is left alone.
+  expect(displayName(node(`k8s:${"y".repeat(28)}`))).toBe(
+    "Y".concat("y".repeat(27)),
   );
 });
 
@@ -164,4 +182,57 @@ test("positions cyclic and disconnected nodes once without adding missing endpoi
   expect(
     new Set(Array.from(positions.values(), ({ x, y }) => `${x},${y}`)).size,
   ).toBe(4);
+});
+
+const routedGraph: TopologyGraph = {
+  nodes: [node("a"), node("b")],
+  edges: [{ id: "e", source: "a", target: "b", ruleNames: [] }],
+};
+const routedLayout = {
+  positions: new Map([
+    ["a", { x: 0, y: 0 }],
+    ["b", { x: 100, y: 0 }],
+  ]),
+  routes: new Map([
+    [
+      "e",
+      [
+        { x: 0, y: 0 },
+        { x: 50, y: 10 },
+        { x: 100, y: 0 },
+      ],
+    ],
+  ]),
+};
+
+test("interpolateRoutes leaves routes unchanged without moved nodes", () => {
+  expect(interpolateRoutes(routedGraph, routedLayout, new Map())).toEqual(
+    routedLayout.routes,
+  );
+});
+
+test("interpolateRoutes stretches bends linearly toward moved endpoints", () => {
+  const routes = interpolateRoutes(
+    routedGraph,
+    routedLayout,
+    new Map([["b", { x: 100, y: 40 }]]),
+  );
+  // Start fixed, midpoint shifted by half, end follows the moved node.
+  expect(routes.get("e")).toEqual([
+    { x: 0, y: 0 },
+    { x: 50, y: 30 },
+    { x: 100, y: 40 },
+  ]);
+});
+
+test("routeSegments maps each segment of a route back to its edge", () => {
+  const segments = routeSegments(routedGraph, routedLayout.routes);
+  const edge = routedGraph.edges[0];
+  expect([...segments.keys()]).toEqual([
+    routeSegmentId("e", 0),
+    routeSegmentId("e", 1),
+  ]);
+  expect(segments.get(routeSegmentId("e", 1))).toBe(edge);
+  // An unrouted edge still has one clickable segment.
+  expect(routeSegments(routedGraph, new Map()).size).toBe(1);
 });
