@@ -76,7 +76,7 @@ for ((i=0; i<120; i++)); do
 done
 if [[ "$ready" != yes ]]; then
   echo 'Perses failed to start:' >&2
-  tail -30 "$logs/perses.log" >&2
+  tail -n 30 "$logs/perses.log" >&2
   exit 1
 fi
 
@@ -94,7 +94,7 @@ for ((i=0; i<120; i++)); do
 done
 if [[ "$ready" != yes ]]; then
   echo 'Plugin registration failed:' >&2
-  tail -30 "$logs/perses.log" "$logs/plugin.log" >&2
+  tail -n 30 "$logs/perses.log" "$logs/plugin.log" >&2
   exit 1
 fi
 

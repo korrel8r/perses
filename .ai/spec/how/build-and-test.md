@@ -12,7 +12,7 @@
 | `jest.config.ts`, `src/setup-tests.ts`, `src/test-stubs/` | | jsdom + swc transform; transforms ESM `echarts`/`zrender`; stubs `@perses-dev/components`. |
 | `cue.mod/module.cue` | | CUE module `github.com/korrel8r/korrel8r-perses@v0`. |
 | `scripts/test-local-korrel8r.sh` | | `go install korrel8r@latest` into a temp dir, run `korrel8r web` on a free port with `testdata/korrel8r`, run the integration test. |
-| `scripts/start-local-perses.sh` | | Run Perses container (`PERSES_IMAGE`, default `persesdev/perses:v0.53.0-beta.3`) with dev plugins on, auth off, host networking, schemas staged readable. |
+| `scripts/start-local-perses.sh` | | Run Perses container (`PERSES_IMAGE`, default `persesdev/perses:v0.55.1`) with dev plugins on, auth off, host networking, schemas staged readable. |
 | `scripts/start-plugin-dev.sh` | | `percli login` + `percli plugin start` to register the checkout's dev server. |
 | `scripts/run-demo.sh` | | Preflight Korrel8r with `oc` token, start Perses + demo plugin, apply project, Secret, proxy datasource, dashboard; open browser. |
 
@@ -39,7 +39,6 @@ Demo: `run-demo.sh` → `start-local-perses.sh` (bg) → wait for `/api/v1/plugi
 ## Implementation Notes
 
 - The integration test uses `@latest` Korrel8r, so upstream API changes can break `make all` without local changes.
-- The demo Perses image (`v0.53.0-beta.3`) is older than the `@perses-dev/*` `^0.55.1` dependencies.
 - Korrel8r resolves `mockData` relative to its working directory; the script `cd`s into `testdata/korrel8r`.
 - `percli plugin build` writes the tarball into the repo root (gitignored `*.tar.gz`); `make clean` removes it.
 - Scripts pass tokens on stdin only and never print response bodies; preserve this.

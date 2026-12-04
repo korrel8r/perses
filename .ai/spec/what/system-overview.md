@@ -31,7 +31,7 @@
 
 ## Configuration Surface
 
-- `package.json` `perses.moduleName` / `moduleOrg` / `schemasPath` — plugin module identity (`Korrel8rPerses`, `korrel8r`, `schemas`).
+- `package.json` `perses.moduleName` / `schemasPath` — plugin module identity (`Korrel8rPerses`, `schemas`). 
 - Datasource spec — see `what/datasource.md`.
 - Panel spec — see `what/graph-panel.md`.
 - Environment (scripts only): `KORREL8R_URL` (demo; server base URL *without* `/api/v1alpha1`), `KORREL8R_TEST_URL` (integration test; set by the script), `KORREL8R_DEV_CONFIG` (alternate rsbuild config for `npm run dev`), `PERSES_URL`, `PERSES_IMAGE`, `CONTAINER_ENGINE`, `OPEN_BROWSER`, `PERSES_CLI` (set by `percli plugin start`).

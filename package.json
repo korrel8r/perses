@@ -90,7 +90,6 @@
   ],
   "perses": {
     "moduleName": "Korrel8rPerses",
-    "moduleOrg": "korrel8r",
     "schemasPath": "schemas",
     "plugins": [
       {

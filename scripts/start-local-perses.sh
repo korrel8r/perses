@@ -58,7 +58,7 @@ if [[ "$(basename "$engine")" == podman ]]; then
   # Avoid relabeling the working tree on SELinux-enabled hosts.
   args+=(--security-opt label=disable)
 fi
-image=${PERSES_IMAGE:-docker.io/persesdev/perses:v0.53.0-beta.3}
+image=${PERSES_IMAGE:-docker.io/persesdev/perses:v0.55.1}
 echo "Starting $image at http://localhost:8080 (Ctrl-C to stop)" >&2
 "$engine" "${args[@]}" "$image" --config=/etc/perses/config.yaml --web.listen-address=127.0.0.1:8080 &
 container_pid=$!
