@@ -1,4 +1,4 @@
-# Korrel8r Perses plugins
+# Korrel8r Perses plugin
 
 Explore Korrel8r's related resources and observability signals in an interactive Perses graph. This prototype provides a **Korrel8r Datasource** and **Korrel8r Graph Panel**.
 
