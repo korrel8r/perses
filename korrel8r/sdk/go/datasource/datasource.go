@@ -34,9 +34,7 @@ func create(options ...Option) (Builder, error) {
 		Spec: Spec{},
 	}
 
-	var defaults []Option
-
-	for _, opt := range append(defaults, options...) {
+	for _, opt := range options {
 		if err := opt(builder); err != nil {
 			return *builder, err
 		}

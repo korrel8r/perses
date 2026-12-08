@@ -11,12 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import {
-  displayName,
-  layoutTopology,
-  nodeLabelWidth,
-  topologyCanvasSize,
-} from './topologyLayout';
+import { displayName, layoutTopology, nodeLabelWidth, topologyCanvasSize } from './topologyLayout';
 import type { TopologyGraph, TopologyNode } from './toTopologyGraph';
 
 const node = (id: string, isStart = false): TopologyNode => ({

@@ -28,17 +28,20 @@ import type {
 } from './korrel8r-datasource-types';
 import { Korrel8rDatasourceEditor } from './Korrel8rDatasourceEditor';
 
+// Korrel8r may encode an empty list as null or omit it.
+const absent = (value: unknown): boolean => value === undefined || value === null;
+
 const validCount = (count: unknown): boolean => typeof count === 'number' && Number.isSafeInteger(count) && count >= 0;
 
 const validQueries = (queries: unknown): boolean =>
-  queries === undefined ||
+  absent(queries) ||
   (Array.isArray(queries) &&
     queries.every(
       (query) =>
         isRecord(query) &&
         typeof query.query === 'string' &&
         validCount(query.count) &&
-        (query.statuses === undefined ||
+        (absent(query.statuses) ||
           (Array.isArray(query.statuses) &&
             query.statuses.every(
               (status: unknown) => isRecord(status) && typeof status.status === 'string' && validCount(status.count),
@@ -56,7 +59,7 @@ function isGraph(value: unknown): value is Korrel8rGraph {
         validCount(node.count) &&
         validQueries(node.queries),
     ) &&
-    (value.edges === undefined ||
+    (absent(value.edges) ||
       (Array.isArray(value.edges) &&
         value.edges.every(
           (edge: unknown) =>
@@ -65,7 +68,7 @@ function isGraph(value: unknown): value is Korrel8rGraph {
             edge.start.length > 0 &&
             typeof edge.goal === 'string' &&
             edge.goal.length > 0 &&
-            (edge.rules === undefined ||
+            (absent(edge.rules) ||
               (Array.isArray(edge.rules) &&
                 edge.rules.every((rule: unknown) => isRecord(rule) && typeof rule.name === 'string'))),
         )))
@@ -103,9 +106,10 @@ const createClient: DatasourcePlugin<Korrel8rDatasourceSpec, Korrel8rDatasourceC
   const baseUrl = spec.directUrl || options.proxyUrl;
   if (!baseUrl) throw new Error('Configure a Korrel8r direct URL or HTTP proxy');
   // A bad spec value (fraction, zero, negative) falls back to the default.
+  const { timeoutSeconds } = spec;
   const timeoutMs =
-    Number.isSafeInteger(spec.timeoutSeconds) && spec.timeoutSeconds! > 0
-      ? spec.timeoutSeconds! * 1000
+    timeoutSeconds !== undefined && Number.isSafeInteger(timeoutSeconds) && timeoutSeconds > 0
+      ? timeoutSeconds * 1000
       : REQUEST_TIMEOUT_MS;
 
   // Perses's fetch helper discards structured non-2xx response bodies. Use

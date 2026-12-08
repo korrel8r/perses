@@ -53,10 +53,10 @@ export function byId<T extends { id: string }>(items: readonly T[]): Map<string,
   return new Map(items.map((item) => [item.id, item]));
 }
 
-/** Convert Korrel8r's class graph without modifying the response or its ordering. */
 const matches = (names: readonly string[], fullName: string): boolean =>
   names.some((name) => sameClass(name, fullName));
 
+/** Convert Korrel8r's class graph without modifying the response or its ordering. */
 export function toTopologyGraph(
   graph: Korrel8rGraph,
   { startQueries = [], goalClasses = [] }: TopologyContext = {},

@@ -40,13 +40,7 @@ function graphZoom(instance: ECharts): number {
   return Array.isArray(series) ? ((series[0] as { zoom?: number }).zoom ?? 1) : 1;
 }
 
-export function Korrel8rTopology({
-  graph,
-  onRefresh,
-}: {
-  graph: TopologyGraph;
-  onRefresh?: () => void;
-}): ReactElement {
+export function Korrel8rTopology({ graph, onRefresh }: { graph: TopologyGraph; onRefresh?: () => void }): ReactElement {
   const { palette } = useTheme();
   const actions = useContext(TopologyActionsContext);
   const chart = useRef<ECharts | undefined>(undefined);
@@ -107,17 +101,9 @@ export function Korrel8rTopology({
             if (params.dataType !== 'node') return;
             const node = nodes.get(params.name ?? '');
             if (!node || node.unavailableReason) return;
-            // Clicking the label opens query choices; clicking the icon
-            // delegates node selection to the embedding application.
-            if (node.queries.length > 1 && params.event?.target?.type === 'text' && params.event.event) {
-              openMenu({
-                node,
-                x: params.event.event.clientX ?? 0,
-                y: params.event.event.clientY ?? 0,
-              });
-            } else {
-              actions.onNodeClick?.(node);
-            }
+            // Node selection is delegated to the embedding application;
+            // the context menu offers the choice of query.
+            actions.onNodeClick?.(node);
           }}
           onContextMenu={(params) => {
             if (params.dataType !== 'node') return;

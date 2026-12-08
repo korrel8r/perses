@@ -98,6 +98,9 @@ export function topologyLabelMetrics(
   };
 }
 
+/** Zoom range shared by the toolbar buttons and ECharts' roam. */
+export const ZOOM_LIMITS = { min: 0.2, max: 5 } as const;
+
 /** Identifies the topology series so option merges target it by id. */
 export const TOPOLOGY_SERIES_ID = 'korrel8r-topology';
 
@@ -163,7 +166,7 @@ export function topologyOption(
         height: Math.max(2, span.height) * fitScale,
         roam: true,
         nodeScaleRatio: 1,
-        scaleLimit: { min: 0.2, max: 5 },
+        scaleLimit: ZOOM_LIMITS,
         edgeSymbol: ['none', 'arrow'],
         edgeSymbolSize: 9 * fitScale,
         lineStyle: {
@@ -194,23 +197,23 @@ export function topologyOption(
           },
         },
         data: graph.nodes.map((node) => {
-            const statuses = nodeStatuses(node);
-            const worst = worstStatus(statuses);
-            return {
-              id: node.id,
-              name: node.id,
-              ...positions.get(node.id),
-              symbol: symbol(
-                nodeIcon(node.id),
-                colors.background.paper,
-                node.unavailableReason ? colors.text.disabled : colors.text.primary,
-                !node.unavailableReason && worst ? { kind: worst, color: colors[worst].main } : undefined,
-                node.isStart,
-              ),
-              symbolSize: 64 * fitScale,
-              itemStyle: { opacity: node.unavailableReason ? 0.35 : 1 },
-            };
-          }),
+          const statuses = nodeStatuses(node);
+          const worst = worstStatus(statuses);
+          return {
+            id: node.id,
+            name: node.id,
+            ...positions.get(node.id),
+            symbol: symbol(
+              nodeIcon(node.id),
+              colors.background.paper,
+              node.unavailableReason ? colors.text.disabled : colors.text.primary,
+              !node.unavailableReason && worst ? { kind: worst, color: colors[worst].main } : undefined,
+              node.isStart,
+            ),
+            symbolSize: 64 * fitScale,
+            itemStyle: { opacity: node.unavailableReason ? 0.35 : 1 },
+          };
+        }),
         links: linkData,
       },
     ],

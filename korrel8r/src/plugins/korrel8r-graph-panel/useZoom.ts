@@ -15,7 +15,7 @@ import type { ECharts } from 'echarts/core';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 
-import { topologyLabelMetrics, TOPOLOGY_SERIES_ID } from './topologyOption';
+import { topologyLabelMetrics, TOPOLOGY_SERIES_ID, ZOOM_LIMITS } from './topologyOption';
 
 /**
  * ECharts' own roam/zoom stays the source of truth; this hook only tracks it
@@ -57,7 +57,7 @@ export function useZoom(options: { chart: MutableRefObject<ECharts | undefined>;
   );
   // Stable identities: consumers keep them in effect dependency arrays.
   const zoom = useCallback(
-    (factor: number) => updateZoom(Math.max(0.2, Math.min(5, zoomRef.current * factor))),
+    (factor: number) => updateZoom(Math.max(ZOOM_LIMITS.min, Math.min(ZOOM_LIMITS.max, zoomRef.current * factor))),
     [updateZoom],
   );
   const resetZoom = useCallback(() => updateZoom(1, true), [updateZoom]);

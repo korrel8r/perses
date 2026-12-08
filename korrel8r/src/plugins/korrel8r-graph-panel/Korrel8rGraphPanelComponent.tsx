@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { Stack } from '@mui/material';
+import { Box, Stack } from '@mui/material';
 import { useDatasourceStore, useTimeRange } from '@perses-dev/plugin-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
@@ -93,15 +93,20 @@ export function Korrel8rGraphPanelComponent({ spec, contentDimensions }: Korrel8
   );
 
   // <output> is an implicit live region (role "status"); block display keeps the panel layout.
-  if (problem) return <output style={{ display: 'block' }}>{problem}</output>;
+  if (problem)
+    return (
+      <Box component="output" sx={{ display: 'block' }}>
+        {problem}
+      </Box>
+    );
 
   const refetchGraph = (): void => void refetch();
   const loading = isLoading || isFetching;
   const failure = loading ? undefined : graphFailure(error, data);
   if (!loading && !failure && topology?.nodes.length)
     return (
-      <div
-        style={{
+      <Box
+        sx={{
           display: 'flex',
           flexDirection: 'column',
           position: 'relative',
@@ -110,16 +115,21 @@ export function Korrel8rGraphPanelComponent({ spec, contentDimensions }: Korrel8
           minHeight: 0,
         }}
       >
-        <div style={{ flex: '1 1 0', minHeight: 0 }}>
+        <Box sx={{ flex: '1 1 0', minHeight: 0 }}>
           <Korrel8rTopology graph={topology} onRefresh={refetchGraph} />
-        </div>
-      </div>
+        </Box>
+      </Box>
     );
 
   let placeholder: ReactElement;
   if (loading) placeholder = <LoadingGraph />;
   else if (failure) placeholder = <ErrorNotice {...failure} />;
-  else if (!data) placeholder = <output style={{ display: 'block' }}>No Korrel8r graph response.</output>;
+  else if (!data)
+    placeholder = (
+      <Box component="output" sx={{ display: 'block' }}>
+        No Korrel8r graph response.
+      </Box>
+    );
   else placeholder = <EmptyGraph />;
 
   // Every non-graph state keeps a refresh button above its placeholder.

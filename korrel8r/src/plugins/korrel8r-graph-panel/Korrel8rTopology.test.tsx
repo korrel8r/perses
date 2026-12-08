@@ -162,9 +162,7 @@ test("uses Perses EChart's graph with class icons, count badge, and safe tooltip
   expect(symbol).toContain('M50 45v10'); // start crosshair
   expect(symbol).toContain('<circle cx="14"'); // most severe status marker
   expect(option().tooltip.formatter({ dataType: 'node', name: 'k8s:Pod.v1' }).textContent).toContain('warning: 3');
-  expect(option().tooltip.formatter({ dataType: 'edge', name: 'pod-logs' }).textContent).toBe(
-    'pod logspod events',
-  );
+  expect(option().tooltip.formatter({ dataType: 'edge', name: 'pod-logs' }).textContent).toBe('pod logspod events');
 });
 
 test('uses distinct Material status icons for error, warning and info badges', () => {

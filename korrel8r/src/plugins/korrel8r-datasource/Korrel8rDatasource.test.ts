@@ -230,6 +230,23 @@ test.each([
   await expect(client.graphNeighbors({ queries: ['mock:foo:x'] })).resolves.toEqual(expected);
 });
 
+test('accepts null for nested optional lists', async () => {
+  const body = {
+    nodes: [
+      {
+        class: 'k8s:Pod.v1',
+        count: 1,
+        queries: [{ query: 'q', count: 1, statuses: null }],
+      },
+      { class: 'a:b', count: 0, queries: null },
+    ],
+    edges: [{ start: 'k8s:Pod.v1', goal: 'a:b', rules: null }],
+  };
+  mockFetch.mockResolvedValue({ ok: true, json: async () => body } as Response);
+  const client = Korrel8rDatasource.createClient({}, { proxyUrl: '/proxy/korrel8r' });
+  await expect(client.graphNeighbors({ queries: ['mock:foo:x'] })).resolves.toMatchObject({ edges: [{ rules: null }] });
+});
+
 test('does not interpret a successful error body as an empty graph', async () => {
   const body = { error: 'query failed' };
   mockFetch.mockResolvedValue({ ok: true, json: async () => body } as Response);
