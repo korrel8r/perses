@@ -6,8 +6,8 @@ The `Korrel8rDatasource` plugin stores how to reach a Korrel8r server and create
 
 ### Spec and schema
 
-1. The spec is exactly one of: `{directUrl, timeoutSeconds?}` or `{proxy: {kind: "HTTPProxy", spec: {url, ...}}, timeoutSeconds?}`. `directUrl` / `proxy.spec.url` must be non-empty (CUE). Extra top-level fields are rejected (`close`).
-2. `timeoutSeconds`, when present, must be a number `>= 1` (CUE). The client treats a non-integer, zero or negative value as unset.
+1. The spec is Perses's `datasource.#HTTPDatasourceSpec` (`{directUrl}` or `{proxy}`, validated by the Perses CUE and spec library) plus an optional `timeoutSeconds`. The schema is `korrel8r/schemas/datasource/korrel8r.cue`.
+2. `timeoutSeconds`, when present, must be an integer `>= 1` (CUE). The client treats a non-integer, zero or negative value as unset.
 3. A new datasource starts as `{directUrl: ""}`.
 4. Switching to proxy mode in the editor pre-populates `allowedEndpoints`: `POST /graphs/neighbors`, `POST /graphs/goals`, `GET /domains`, `GET /domain/[^/]+/classes`.
 5. Editing HTTP settings preserves `timeoutSeconds`; the timeout field shows the default when unset and commits the default when cleared.
@@ -52,7 +52,7 @@ The `Korrel8rDatasource` plugin stores how to reach a Korrel8r server and create
 
 ## Planned Changes
 
-| Ticket | Summary |
-|---|---|
-| README TODO 2 | Verify proxy-vs-upstream error classification against a real Perses server. |
+| Ticket        | Summary                                                                              |
+|---------------|--------------------------------------------------------------------------------------|
+| README TODO 2 | Verify proxy-vs-upstream error classification against a real Perses server.          |
 | README TODO 3 | Tighten CUE proxy schema against Perses's full HTTPProxy schema; extend graph types. |

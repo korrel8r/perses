@@ -2,13 +2,13 @@
 
 ## Module Map
 
-| File | Key Symbols | Responsibility |
-|---|---|---|
-| `src/datasources/korrel8r-datasource/Korrel8rDatasource.tsx` | `createClient`, `request`, `graphRequest`, `isGraph`, `requestSignal` | Builds the client closure over base URL and timeout. |
-| `src/datasources/korrel8r-datasource/korrel8r-datasource-types.ts` | `Korrel8rHTTPError`, `Korrel8rResponseError`, `isErrorBody`, `isRecord` | Error types and guards shared with the panel. |
-| `src/datasources/korrel8r-datasource/Korrel8rDatasourceEditor.tsx` | `initialSpecProxy` | Proxy allowlist defaults. |
-| `src/datasources/korrel8r-datasource/Korrel8rDatasource.test.ts` | | Unit tests with mocked `fetch`. |
-| `src/datasources/korrel8r-datasource/Korrel8rDatasource.integration.test.ts` | | Live tests against a local Korrel8r (`mock` domain). |
+| File                                                                              | Key Symbols                                                             | Responsibility                                       |
+|-----------------------------------------------------------------------------------|-------------------------------------------------------------------------|------------------------------------------------------|
+| `korrel8r/src/plugins/korrel8r-datasource/Korrel8rDatasource.tsx`                 | `createClient`, `request`, `graphRequest`, `isGraph`, `requestSignal`   | Builds the client closure over base URL and timeout. |
+| `korrel8r/src/plugins/korrel8r-datasource/korrel8r-datasource-types.ts`           | `Korrel8rHTTPError`, `Korrel8rResponseError`, `isErrorBody`, `isRecord` | Error types and guards shared with the panel.        |
+| `korrel8r/src/plugins/korrel8r-datasource/Korrel8rDatasourceEditor.tsx`           | `initialSpecProxy`                                                      | Proxy allowlist defaults.                            |
+| `korrel8r/src/plugins/korrel8r-datasource/Korrel8rDatasource.test.ts`             |                                                                         | Unit tests with mocked `fetch`.                      |
+| `korrel8r/src/plugins/korrel8r-datasource/Korrel8rDatasource.integration.test.ts` |                                                                         | Live tests against a local Korrel8r (`mock` domain). |
 
 ## Data Flow
 
@@ -35,16 +35,16 @@ createClient(spec, {proxyUrl})
 
 ## Integration Points
 
-| Consumer | Provider | Mechanism |
-|---|---|---|
-| Graph panel component | `Korrel8rDatasourceClient` | `useDatasourceStore().getDatasourceClient({kind: "Korrel8rDatasource", name?})` |
-| Query editor metadata | `listDomains`, `listClasses` | Same store lookup, react-query |
-| Perses proxy | `options.proxyUrl` | Perses passes a relative proxy path; requests go same-origin |
-| Panel error handling | error classes, `isErrorBody` | `instanceof` checks in `graphError.ts` |
+| Consumer              | Provider                     | Mechanism                                                                       |
+|-----------------------|------------------------------|---------------------------------------------------------------------------------|
+| Graph panel component | `Korrel8rDatasourceClient`   | `useDatasourceStore().getDatasourceClient({kind: "Korrel8rDatasource", name?})` |
+| Query editor metadata | `listDomains`, `listClasses` | Same store lookup, react-query                                                  |
+| Perses proxy          | `options.proxyUrl`           | Perses passes a relative proxy path; requests go same-origin                    |
+| Panel error handling  | error classes, `isErrorBody` | `instanceof` checks in `graphError.ts`                                          |
 
 ## Implementation Notes
 
 - The Perses fetch helper is avoided because it discards structured non-2xx bodies (see `decisions/0002-browser-fetch.md`).
 - `new URL(baseUrl, globalThis.location?.href)` is only used to manipulate the path; relative base URLs are then sent as `pathname + search` so they stay same-origin.
 - The README states a 30 s default timeout; the code default is 60 s (`DEFAULT_REQUEST_TIMEOUT_SECONDS`). Code is authoritative.
-- Integration tests run in the Node jest environment (`@jest-environment node`) with real fetch and a mocked editor module.
+- Integration tests run under vitest (jsdom, with Node's real `fetch`) and a mocked editor module. They skip unless `KORREL8R_TEST_URL` is set; `scripts/test-local-korrel8r.sh` (`make test-integration`) sets it.

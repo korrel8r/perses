@@ -77,10 +77,10 @@ The `Korrel8rGraphPanel` plugin requests a Korrel8r neighbors or goals graph fro
 
 ## Planned Changes
 
-| Ticket | Summary |
-|---|---|
-| README TODO 4 | Replace datasource-name text field with Perses's datasource picker. |
-| README TODO 5 | Use Perses's native query editor if it gains a graph query type. |
+| Ticket        | Summary                                                                                                         |
+|---------------|-----------------------------------------------------------------------------------------------------------------|
+| README TODO 4 | Replace datasource-name text field with Perses's datasource picker.                                             |
+| README TODO 5 | Use Perses's native query editor if it gains a graph query type.                                                |
 | README TODO 6 | Keyboard-accessible node/edge actions; presentation of unavailable nodes; layout for large/cyclic/dense graphs. |
-| README TODO 7 | Connect callbacks to navigation in the embedding application. |
-| README TODO 8 | Theme contrast, typography, badges, icon mapping and attribution review. |
+| README TODO 7 | Connect callbacks to navigation in the embedding application.                                                   |
+| README TODO 8 | Theme contrast, typography, badges, icon mapping and attribution review.                                        |

@@ -80,7 +80,7 @@ if [[ "$ready" != yes ]]; then
   exit 1
 fi
 
-KORREL8R_DEV_CONFIG=demo/rsbuild.config.ts "$root/scripts/start-plugin-dev.sh" >"$logs/plugin.log" 2>&1 & plugin_pid=$!
+KORREL8R_PANEL_ENTRY=../demo/Korrel8rGraphPanelDemo.tsx "$root/scripts/start-plugin-dev.sh" >"$logs/plugin.log" 2>&1 & plugin_pid=$!
 echo 'Waiting for Korrel8rGraphPanel to register ...'
 ready=
 for ((i=0; i<120; i++)); do

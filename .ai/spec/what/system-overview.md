@@ -1,6 +1,6 @@
 # System Overview
 
-`@korrel8r/korrel8r-perses` is a Perses plugin module named `Korrel8rPerses` (org `korrel8r`). It contributes two plugins to a Perses server: a **Datasource** plugin (`Korrel8rDatasource`) that is a typed client for the Korrel8r REST API, and a **Panel** plugin (`Korrel8rGraphPanel`) that requests a Korrel8r correlation graph for the dashboard time range and renders it as an interactive topology of classes (nodes) and rule links (edges). It is a prototype that explores design questions before contributing to `perses/plugins`.
+`@perses-dev/korrel8r-plugin` is a Perses plugin module named `Korrel8r` (directory `korrel8r/`). It contributes two plugins to a Perses server: a **Datasource** plugin (`Korrel8rDatasource`) that is a typed client for the Korrel8r REST API, and a **Panel** plugin (`Korrel8rGraphPanel`) that requests a Korrel8r correlation graph for the dashboard time range and renders it as an interactive topology of classes (nodes) and rule links (edges). It is developed here in the layout of `perses/plugins` ahead of an upstream contribution (design discussion: perses/perses#4814).
 
 ## Behavioral Rules
 
@@ -24,29 +24,29 @@
 
 ### Packaging
 
-9. The module is loaded by Perses via module federation from asset prefix `/plugins/Korrel8rPerses/`; the runtime public path is `window.PERSES_PLUGIN_ASSETS_PATH || window.PERSES_APP_CONFIG?.api_prefix || ""` + that prefix.
-10. Federation exposes `./Korrel8rDatasource` and `./Korrel8rGraphPanel`. React, ReactDOM, MUI, ECharts, Emotion, react-query, react-hook-form, lodash, date-fns(-tz) and all `@perses-dev/*` packages are shared singletons provided by the host.
-11. CUE schemas in `schemas/` define the persisted plugin specs; `percli plugin test-schemas` must pass for the `tests/valid` and `tests/invalid` examples.
-12. The production build never includes the demo entry point (`demo/`); only `demo/rsbuild.config.ts` selects it.
+9. The module is loaded by Perses via module federation under `/plugins/` (module name `Korrel8r`); public path and dev-server port handling come from upstream's `createConfigForPlugin`.
+10. Federation exposes `./Korrel8rDatasource` and `./Korrel8rGraphPanel`. React, ReactDOM, ECharts, Emotion, react-query, react-hook-form, lodash, date-fns(-tz) and the `@perses-dev/*` packages are shared singletons provided by the host (list from upstream).
+11. CUE schemas in `korrel8r/schemas/` define the persisted plugin specs; `percli plugin test-schemas` must pass for the `tests/valid` and `tests/invalid` examples. The Go SDK in `korrel8r/sdk/go/` builds the same specs for Dashboard-as-Code and must stay consistent with them.
+12. The production build never includes the demo entry point (`demo/`); only setting `KORREL8R_PANEL_ENTRY` (done by `scripts/run-demo.sh`) selects it.
 
 ## Configuration Surface
 
-- `package.json` `perses.moduleName` / `schemasPath` — plugin module identity (`Korrel8rPerses`, `schemas`). 
+- `korrel8r/package.json` `name` and `perses.plugins` — plugin module identity; schemas are found in `schemas/` by convention.
 - Datasource spec — see `what/datasource.md`.
 - Panel spec — see `what/graph-panel.md`.
-- Environment (scripts only): `KORREL8R_URL` (demo; server base URL *without* `/api/v1alpha1`), `KORREL8R_TEST_URL` (integration test; set by the script), `KORREL8R_DEV_CONFIG` (alternate rsbuild config for `npm run dev`), `PERSES_URL`, `PERSES_IMAGE`, `CONTAINER_ENGINE`, `OPEN_BROWSER`, `PERSES_CLI` (set by `percli plugin start`).
+- Environment (scripts only): `KORREL8R_URL` (demo; server base URL *without* `/api/v1alpha1`), `KORREL8R_TEST_URL` (integration test; set by the script), `KORREL8R_PANEL_ENTRY` (alternate panel entry for the rsbuild config; demo only), `PERSES_URL`, `PERSES_IMAGE`, `CONTAINER_ENGINE`, `OPEN_BROWSER`, `PERSES_CLI` (set by `percli plugin start`).
 
 ## Constraints
 
-- TypeScript/React only; Perses schemas in CUE (`cue.mod/`). No Go module or Go SDK in this repo (Go is only used to `go install` tools for tests).
-- Perses dependency versions are pinned together (`^0.55.1`); `percli` must match.
+- TypeScript/React plugin, Perses schemas in CUE (`korrel8r/cue.mod/`), and a Go Dashboard-as-Code SDK (`korrel8r/go.mod`). Root tooling files are copies of perses/plugins and are not edited here.
+- Perses dependency versions follow perses/plugins (`^0.56.0-beta.4` for `@perses-dev/*`); do not bump them independently. `percli` must match the Perses server.
 - Panel callback functions must never be persisted in the panel spec (dashboard JSON).
 - Demo tooling is deliberately insecure (user's `oc` token in a Perses Secret, `insecureSkipVerify`, unauthenticated Perses). Tokens must never appear on a command line, in files, or in logs; response bodies from the preflight are never printed. None of this may be reused for production.
 
 ## Planned Changes
 
-| Ticket | Summary |
-|---|---|
-| README TODO 1 | Automated end-to-end tests for Perses HTTP proxy and panel (allowlist, auth, CSP/CORS). |
+| Ticket        | Summary                                                                                                  |
+|---------------|----------------------------------------------------------------------------------------------------------|
+| README TODO 1 | Automated end-to-end tests for Perses HTTP proxy and panel (allowlist, auth, CSP/CORS).                  |
 | README TODO 3 | Align graph types/validation with the full Korrel8r API schema (node results, rule queries, truncation). |
-| README TODO 9 | Prepare the module for upstream contribution to `perses/plugins`. |
+| README TODO 9 | Open the upstream pull request to `perses/plugins` (plan: `.ai/plans/2026-upstream-alignment.md`).       |

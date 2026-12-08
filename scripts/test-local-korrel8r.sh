@@ -38,4 +38,4 @@ if ! curl -fsS "$KORREL8R_TEST_URL/domains" > /dev/null; then
   cat "$workdir/server.log" >&2
   exit 1
 fi
-(cd "$root" && npm test -- --runInBand --runTestsByPath src/datasources/korrel8r-datasource/Korrel8rDatasource.integration.test.ts)
+(cd "$root" && npm test -w korrel8r -- src/plugins/korrel8r-datasource/Korrel8rDatasource.integration.test.ts)

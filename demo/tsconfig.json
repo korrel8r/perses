@@ -1,0 +1,5 @@
+{
+  "extends": "../korrel8r/tsconfig.json",
+  "compilerOptions": { "rootDir": "..", "noEmit": true },
+  "include": ["../korrel8r/src", "."]
+}

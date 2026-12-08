@@ -13,7 +13,7 @@ rules:
       domain: mock
       classes: [bar]
     result:
-      query: "mock:bar:y"
+      query: 'mock:bar:y'
 
   - name: barfoo
     start:
@@ -23,4 +23,4 @@ rules:
       domain: mock
       classes: [foo]
     result:
-      query: "mock:foo:x"
+      query: 'mock:foo:x'

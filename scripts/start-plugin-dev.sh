@@ -15,7 +15,7 @@ fi
 url=${PERSES_URL:-http://localhost:8080}
 percli login "$url"
 echo "Registering Korrel8rPerses with $url (Ctrl-C to stop)" >&2
-percli plugin start "$root" &
+percli plugin start "$root/korrel8r" &
 cli_pid=$!
 cleanup() {
   kill -TERM "$cli_pid" 2>/dev/null || true

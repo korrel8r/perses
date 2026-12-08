@@ -4,9 +4,11 @@
 **Date:** 2026-11 (recorded retroactively from code and README)
 
 ## Context
+
 Where a node, edge or query should lead depends on the host (e.g. OpenShift console pages). Encoding such URLs in a generic Perses panel would couple it to one host, and functions cannot be stored in dashboard JSON.
 
 ## Decision
+
 The panel exposes optional `onNodeClick`, `onEdgeClick`, `onQuerySelect` actions, supplied as component props or through `TopologyActionsContext`. The panel itself never navigates. Copying a query to the clipboard is built in.
 
 ## Consequences

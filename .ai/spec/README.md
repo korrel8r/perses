@@ -1,18 +1,18 @@
 # Korrel8r Perses Plugins — Specifications
 
-Prototype Perses plugin module (`Korrel8rPerses`) that adds a **Korrel8r Datasource** and a **Korrel8r Graph Panel**. The datasource talks to the Korrel8r REST API (`/api/v1alpha1`) directly or through a Perses HTTP proxy; the panel requests correlation graphs (neighbors or goals) and renders them as an interactive topology. These specs cover both plugins, their CUE schemas, the build/packaging as a module-federation plugin, and the local demo/test tooling.
+Prototype Perses plugin (`@perses-dev/korrel8r-plugin`, module `Korrel8r`) that adds a **Korrel8r Datasource** and a **Korrel8r Graph Panel**. The datasource talks to the Korrel8r REST API (`/api/v1alpha1`) directly or through a Perses HTTP proxy; the panel requests correlation graphs (neighbors or goals) and renders them as an interactive topology. These specs cover both plugins, their CUE schemas, the build/packaging as a module-federation plugin, and the local demo/test tooling.
 
 ## Structure
 
-| Layer | Path | Purpose |
-|---|---|---|
-| **what/** | `.ai/spec/what/` | System contracts. What the system must do — behavioral rules, APIs, data formats, configuration surface. |
-| **how/** | `.ai/spec/how/` | Codebase map. How the code is organized — file layout, call graphs, patterns, key abstractions. |
-| **decisions/** | `.ai/spec/decisions/` | Architectural decision records (NNNN-slug.md). |
+| Layer          | Path                  | Purpose                                                                                                  |
+|----------------|-----------------------|----------------------------------------------------------------------------------------------------------|
+| **what/**      | `.ai/spec/what/`      | System contracts. What the system must do — behavioral rules, APIs, data formats, configuration surface. |
+| **how/**       | `.ai/spec/how/`       | Codebase map. How the code is organized — file layout, call graphs, patterns, key abstractions.          |
+| **decisions/** | `.ai/spec/decisions/` | Architectural decision records (NNNN-slug.md).                                                           |
 
 ## Scope
 
-In scope: everything in this repository (`src/`, `schemas/`, `demo/`, `scripts/`, `testdata/`, build config).
+In scope: everything in this repository. The plugin is the `korrel8r/` workspace (`src/`, `schemas/`, `sdk/go/`, `cue.mod/`) with its docs in `docs/korrel8r/`; `demo/`, `scripts/*.sh`, `testdata/`, `.ai/` and `ARCHITECTURE.md` are repository-only. The root tooling files and `scripts/<go tools>` are copies of perses/plugins (`scripts/sync-upstream.sh`); see `decisions/0006-mirror-upstream-layout.md`.
 
 Out of scope: the Korrel8r server itself (github.com/korrel8r/korrel8r), the Perses server/UI (github.com/perses/perses), and any embedding application (e.g. the OpenShift console) that supplies panel callbacks. The repository is a staging ground for an eventual contribution to github.com/perses/plugins.
 
@@ -22,24 +22,24 @@ AI agents. Content is optimized for precision and machine consumption. Humans sh
 
 ## Quick Start
 
-| Task | Start here |
-|---|---|
-| Understand the system | `what/system-overview.md` |
-| Change datasource HTTP behavior, timeouts, errors | `what/datasource.md`, `how/datasource-client.md` |
-| Change panel options, request logic, error display | `what/graph-panel.md`, `how/project-structure.md` |
-| Change graph layout, zoom/pan/drag, icons, tooltips | `what/graph-panel.md` (Rendering/Interaction), `how/graph-rendering.md` |
-| Change query/goal editing and autocompletion | `what/graph-panel.md` (Query editor), `how/query-editor.md` |
-| Change CUE schemas, federation, build, demo, tests | `how/build-and-test.md` |
-| Learn Korrel8r vocabulary | `glossary.md` |
-| Understand why something is the way it is | `decisions/` |
+| Task                                                       | Start here                                                              |
+|------------------------------------------------------------|-------------------------------------------------------------------------|
+| Understand the system                                      | `what/system-overview.md`                                               |
+| Change datasource HTTP behavior, timeouts, errors          | `what/datasource.md`, `how/datasource-client.md`                        |
+| Change panel options, request logic, error display         | `what/graph-panel.md`, `how/project-structure.md`                       |
+| Change graph layout, zoom/pan/drag, icons, tooltips        | `what/graph-panel.md` (Rendering/Interaction), `how/graph-rendering.md` |
+| Change query/goal editing and autocompletion               | `what/graph-panel.md` (Query editor), `how/query-editor.md`             |
+| Change CUE schemas, Go SDK, federation, build, demo, tests | `how/build-and-test.md`                                                 |
+| Learn Korrel8r vocabulary                                  | `glossary.md`                                                           |
+| Understand why something is the way it is                  | `decisions/`                                                            |
 
 ## Cross-Reference
 
-| what/ | how/ |
-|---|---|
-| `what/system-overview.md` | `how/project-structure.md`, `how/build-and-test.md` |
-| `what/datasource.md` | `how/datasource-client.md` |
-| `what/graph-panel.md` | `how/project-structure.md`, `how/graph-rendering.md`, `how/query-editor.md` |
+| what/                     | how/                                                                        |
+|---------------------------|-----------------------------------------------------------------------------|
+| `what/system-overview.md` | `how/project-structure.md`, `how/build-and-test.md`                         |
+| `what/datasource.md`      | `how/datasource-client.md`                                                  |
+| `what/graph-panel.md`     | `how/project-structure.md`, `how/graph-rendering.md`, `how/query-editor.md` |
 
 ## Conventions
 
