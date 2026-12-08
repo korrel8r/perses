@@ -42,9 +42,9 @@ The `Korrel8rGraphPanel` plugin requests a Korrel8r neighbors or goals graph fro
 
 ### Interaction
 
-22. Toolbar: Zoom In (×1.25), Zoom Out (×0.8), Fit to Screen (fits the current, possibly dragged arrangement without moving nodes), Reset View (restores computed layout and default zoom/pan), Toggle layout direction, Refresh.
-23. Nodes can be dragged with the left mouse button; edges follow dragged nodes. Right-button presses never drag.
-24. A new graph or direction change resets zoom, pan and dragged positions. Unrelated re-renders preserve them.
+22. Toolbar: Zoom In (×1.25), Zoom Out (×0.8), Fit to Screen (restores default zoom and pan), Toggle layout direction, Refresh.
+23. Nodes are not draggable; the view is panned and zoomed with the mouse (ECharts `roam`).
+24. A new graph or direction change resets zoom and pan. Unrelated re-renders preserve them.
 25. Clicking a node's label when the node has more than one query opens the query menu; otherwise clicking a node invokes `onNodeClick`. Right-clicking a node opens the query menu. Nodes with `unavailableReason` ignore clicks and show no queries in the menu.
 26. The query menu lists the node's queries sorted by count (descending), each with its count, status chips, and a copy-to-clipboard button. Selecting an entry invokes `onQuerySelect(node, query)`. Copy reports "Copied", "Copy failed" or "Copy unavailable" via tooltip and a polite live region.
 27. Clicking an edge invokes `onEdgeClick(edge)` with `{id, source, target, ruleNames}`.

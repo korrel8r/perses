@@ -16,20 +16,18 @@ import type { ReactElement } from 'react';
 
 import { GraphRefreshButton } from './GraphRefreshButton';
 
-/** Floating graph toolbar: zoom, fit, reset, layout direction, refresh. */
+/** Floating graph toolbar: zoom, fit, layout direction, refresh. */
 export function TopologyToolbar({
   onToggleDirection,
   onZoomIn,
   onZoomOut,
   onFit,
-  onReset,
   onRefresh,
 }: {
   onToggleDirection: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFit: () => void;
-  onReset: () => void;
   onRefresh?: () => void;
 }): ReactElement {
   return (
@@ -58,13 +56,6 @@ export function TopologyToolbar({
         <IconButton size="small" aria-label="Fit to Screen" onClick={onFit}>
           <SvgIcon fontSize="small">
             <path d="M4 10V4h6v2H6v4H4zm10-6h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
-          </SvgIcon>
-        </IconButton>
-      </Tooltip>
-      <Tooltip title="Reset View">
-        <IconButton size="small" aria-label="Reset View" onClick={onReset}>
-          <SvgIcon fontSize="small">
-            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z" />
           </SvgIcon>
         </IconButton>
       </Tooltip>

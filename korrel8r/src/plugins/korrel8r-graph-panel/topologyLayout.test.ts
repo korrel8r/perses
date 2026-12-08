@@ -13,20 +13,11 @@
 
 import {
   displayName,
-  interpolateRoutes,
-  layoutTopologyWithRoutes,
+  layoutTopology,
   nodeLabelWidth,
-  routeSegmentId,
-  routeSegments,
   topologyCanvasSize,
 } from './topologyLayout';
 import type { TopologyGraph, TopologyNode } from './toTopologyGraph';
-
-// Tests only need positions; routes are covered separately below.
-const layoutTopology = (
-  graph: TopologyGraph,
-  direction: 'LR' | 'TB',
-): ReturnType<typeof layoutTopologyWithRoutes>['positions'] => layoutTopologyWithRoutes(graph, direction).positions;
 
 const node = (id: string, isStart = false): TopologyNode => ({
   id,
@@ -139,23 +130,6 @@ test('Dagre keeps crossing-prone branches and parallel edges stable regardless o
   }
 });
 
-test('grows the scrollable canvas for zoom and dragging in either axis', () => {
-  const graph: TopologyGraph = {
-    nodes: [node('a', true), node('b')],
-    edges: [{ id: 'ab', source: 'a', target: 'b', ruleNames: [] }],
-  };
-  const positions = layoutTopology(graph, 'LR');
-  const initial = topologyCanvasSize(graph, positions);
-  const zoomed = topologyCanvasSize(graph, positions, new Map(), 3);
-  expect(zoomed.width).toBeGreaterThan(initial.width);
-  expect(zoomed.height).toBeGreaterThan(initial.height);
-  const dragged = topologyCanvasSize(graph, positions, new Map([['a', { x: -300, y: -250 }]]));
-  expect(dragged.width).toBeGreaterThan(initial.width);
-  expect(dragged.height).toBeGreaterThan(initial.height);
-  // Zooming back out does not leave an unnecessarily large scroll surface.
-  expect(topologyCanvasSize(graph, positions, new Map(), 0.5).width).toBeLessThan(initial.width);
-});
-
 test('positions cyclic and disconnected nodes once without adding missing endpoints', () => {
   const graph: TopologyGraph = {
     nodes: [node('a'), node('b'), node('c'), node('d')],
@@ -170,48 +144,4 @@ test('positions cyclic and disconnected nodes once without adding missing endpoi
   expect(positions.size).toBe(4);
   expect(positions.has('missing')).toBe(false);
   expect(new Set(Array.from(positions.values(), ({ x, y }) => `${x},${y}`)).size).toBe(4);
-});
-
-const routedGraph: TopologyGraph = {
-  nodes: [node('a'), node('b')],
-  edges: [{ id: 'e', source: 'a', target: 'b', ruleNames: [] }],
-};
-const routedLayout = {
-  positions: new Map([
-    ['a', { x: 0, y: 0 }],
-    ['b', { x: 100, y: 0 }],
-  ]),
-  routes: new Map([
-    [
-      'e',
-      [
-        { x: 0, y: 0 },
-        { x: 50, y: 10 },
-        { x: 100, y: 0 },
-      ],
-    ],
-  ]),
-};
-
-test('interpolateRoutes leaves routes unchanged without moved nodes', () => {
-  expect(interpolateRoutes(routedGraph, routedLayout, new Map())).toEqual(routedLayout.routes);
-});
-
-test('interpolateRoutes stretches bends linearly toward moved endpoints', () => {
-  const routes = interpolateRoutes(routedGraph, routedLayout, new Map([['b', { x: 100, y: 40 }]]));
-  // Start fixed, midpoint shifted by half, end follows the moved node.
-  expect(routes.get('e')).toEqual([
-    { x: 0, y: 0 },
-    { x: 50, y: 30 },
-    { x: 100, y: 40 },
-  ]);
-});
-
-test('routeSegments maps each segment of a route back to its edge', () => {
-  const segments = routeSegments(routedGraph, routedLayout.routes);
-  const edge = routedGraph.edges[0];
-  expect([...segments.keys()]).toEqual([routeSegmentId('e', 0), routeSegmentId('e', 1)]);
-  expect(segments.get(routeSegmentId('e', 1))).toBe(edge);
-  // An unrouted edge still has one clickable segment.
-  expect(routeSegments(routedGraph, new Map()).size).toBe(1);
 });

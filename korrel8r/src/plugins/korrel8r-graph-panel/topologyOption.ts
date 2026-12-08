@@ -15,7 +15,7 @@ import type { Theme } from '@mui/material';
 import type { EChartsCoreOption } from 'echarts/core';
 
 import { nodeIcon } from './nodeIcon';
-import { displayCount, displayName, routeSegmentId, topologySpan } from './topologyLayout';
+import { displayCount, displayName, topologySpan } from './topologyLayout';
 import type { TopologyGraph, TopologyNode } from './toTopologyGraph';
 import { byId } from './toTopologyGraph';
 
@@ -108,56 +108,25 @@ export function topologyOption(
   fitScale: number,
   zoom: number,
   colors: Theme['palette'],
-  routes: ReadonlyMap<string, ReadonlyArray<{ x: number; y: number }>> = new Map(),
 ): EChartsCoreOption {
   const nodes = byId(graph.nodes);
   const edges = byId(graph.edges);
   const links = graph.edges.filter((edge) => nodes.has(edge.source) && nodes.has(edge.target));
-  // Graph links cannot take waypoints directly. Invisible, non-draggable graph
-  // nodes at Dagre's bends share the graph's zoom/pan and node drag transforms.
-  const usedIds = new Set(graph.nodes.map((node) => node.id));
-  const waypoints: Array<{
-    id: string;
-    name: string;
-    x: number;
-    y: number;
-    symbolSize: number;
-    draggable: boolean;
-    label: { show: boolean };
-    tooltip: { show: boolean };
-  }> = [];
-  const routedLinks = links.flatMap((edge) => {
-    const points = routes.get(edge.id)?.slice(1, -1) ?? [];
-    const path = [edge.source];
-    points.forEach(({ x, y }, index) => {
-      let id = `__korrel8r_waypoint__:${edge.id}:${index}`;
-      while (usedIds.has(id)) id += ':';
-      usedIds.add(id);
-      waypoints.push({
-        id,
-        name: id,
-        x,
-        y,
-        symbolSize: 0,
-        draggable: false,
-        label: { show: false },
-        tooltip: { show: false },
-      });
-      path.push(id);
-    });
-    path.push(edge.target);
-    return path.slice(1).map((target, index) => ({
-      id: routeSegmentId(edge.id, index),
+  // Parallel edges between the same pair of nodes fan out so they stay distinguishable.
+  const seen = new Map<string, number>();
+  const linkData = links.map((edge) => {
+    const pair = [edge.source, edge.target].toSorted().join('\0');
+    const index = seen.get(pair) ?? 0;
+    seen.set(pair, index + 1);
+    return {
+      id: edge.id,
       name: edge.id,
-      source: path[index]!,
-      target,
-      // ECharts reads per-edge `symbol`, not per-edge `edgeSymbol`.
-      symbol: ['none', index === path.length - 2 ? 'arrow' : 'none'],
-      lineStyle: { curveness: 0 },
-    }));
+      source: edge.source,
+      target: edge.target,
+      lineStyle: { curveness: index === 0 ? 0 : 0.2 * Math.ceil(index / 2) * (index % 2 ? 1 : -1) },
+    };
   });
-  const segmentEdges = new Map(routedLinks.map((link) => [link.id, edges.get(link.name)]));
-  const span = topologySpan(new Map([...positions, ...waypoints.map(({ id, x, y }) => [id, { x, y }] as const)]));
+  const span = topologySpan(positions);
   // ECharts' SVG text renderer requires integral font metrics at small sizes.
   const labelMetrics = topologyLabelMetrics(fitScale, zoom);
   return {
@@ -166,7 +135,7 @@ export function topologyOption(
       trigger: 'item',
       formatter: (params: { dataType?: string; name?: string }) => {
         if (params.dataType === 'edge') {
-          const edge = segmentEdges.get(params.name ?? '') ?? edges.get(params.name ?? '');
+          const edge = edges.get(params.name ?? '');
           return tooltip(edge?.ruleNames.length ? edge.ruleNames : ['Correlation']);
         }
         const node = nodes.get(params.name ?? '');
@@ -193,16 +162,13 @@ export function topologyOption(
         width: Math.max(2, span.width) * fitScale,
         height: Math.max(2, span.height) * fitScale,
         roam: true,
-        draggable: true,
         nodeScaleRatio: 1,
         scaleLimit: { min: 0.2, max: 5 },
-        // Only the last segment of each routed edge gets an arrow.
-        edgeSymbol: ['none', 'none'],
+        edgeSymbol: ['none', 'arrow'],
         edgeSymbolSize: 9 * fitScale,
         lineStyle: {
           color: colors.text.secondary,
           width: 1.5 * fitScale,
-          curveness: 0.12,
         },
         label: {
           show: true,
@@ -227,8 +193,7 @@ export function topologyOption(
             },
           },
         },
-        data: [
-          ...graph.nodes.map((node) => {
+        data: graph.nodes.map((node) => {
             const statuses = nodeStatuses(node);
             const worst = worstStatus(statuses);
             return {
@@ -246,9 +211,7 @@ export function topologyOption(
               itemStyle: { opacity: node.unavailableReason ? 0.35 : 1 },
             };
           }),
-          ...waypoints,
-        ],
-        links: routedLinks,
+        links: linkData,
       },
     ],
   };

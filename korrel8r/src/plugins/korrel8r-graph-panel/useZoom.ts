@@ -12,18 +12,16 @@
 // limitations under the License.
 
 import type { ECharts } from 'echarts/core';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 
 import { topologyLabelMetrics, TOPOLOGY_SERIES_ID } from './topologyOption';
 
 /**
- * ECharts' own roam/zoom stays the source of truth; this hook only mirrors it
- * into React state (which sizes the scroll surface) and keeps label metrics
- * in step with the current fit and zoom.
+ * ECharts' own roam/zoom stays the source of truth; this hook only tracks it
+ * and keeps label metrics in step with the current fit and zoom.
  */
 export function useZoom(options: { chart: MutableRefObject<ECharts | undefined>; fitScale: number }): {
-  zoomLevel: number;
   /** The live zoom, read on demand so it never retriggers rendering. */
   getZoom: () => number;
   updateZoom: (next: number, resetCenter?: boolean, instance?: ECharts) => void;
@@ -36,7 +34,6 @@ export function useZoom(options: { chart: MutableRefObject<ECharts | undefined>;
   useLayoutEffect(() => {
     fitScaleRef.current = fitScale;
   }, [fitScale]);
-  const [zoomLevel, setZoomLevel] = useState(1);
   // The chart may already have received an option built with the previous
   // zoom; updateZoom rewrites the live series zoom, not just the mirror.
   const updateZoom = useCallback(
@@ -55,7 +52,6 @@ export function useZoom(options: { chart: MutableRefObject<ECharts | undefined>;
           },
         ],
       });
-      setZoomLevel(next);
     },
     [chart],
   );
@@ -66,5 +62,5 @@ export function useZoom(options: { chart: MutableRefObject<ECharts | undefined>;
   );
   const resetZoom = useCallback(() => updateZoom(1, true), [updateZoom]);
   const getZoom = useCallback(() => zoomRef.current, []);
-  return { zoomLevel, getZoom, updateZoom, zoom, resetZoom };
+  return { getZoom, updateZoom, zoom, resetZoom };
 }

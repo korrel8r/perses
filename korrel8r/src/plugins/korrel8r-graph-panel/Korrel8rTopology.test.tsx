@@ -16,6 +16,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import type { ReactElement } from 'react';
 
 import { Korrel8rTopology } from './Korrel8rTopology';
+import type { TopologyActions } from './Korrel8rTopology';
 import { TopologyActionsContext } from './TopologyActionsContext';
 import type { TopologyGraph } from './toTopologyGraph';
 
@@ -106,7 +107,6 @@ type ChartOption = {
       width: number;
       height: number;
       roam: boolean;
-      draggable: boolean;
       data: Array<{
         name: string;
         x: number;
@@ -114,7 +114,8 @@ type ChartOption = {
         symbol: string;
         symbolSize: number;
       }>;
-      links: Array<{ source: string; target: string }>;
+      edgeSymbol: string[];
+      links: Array<{ source: string; target: string; lineStyle: { curveness: number } }>;
       label: {
         formatter: (params: { name: string }) => string;
         rich: { name: { fontSize: number }; count: { fontSize: number } };
@@ -139,38 +140,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("uses Perses EChart's draggable graph with class icons, count badge, and safe tooltips", () => {
+test("uses Perses EChart's graph with class icons, count badge, and safe tooltips", () => {
   render(<Korrel8rTopology graph={graph} />);
   expect(screen.getByRole('img', { name: /2 nodes and 1 edges/ })).toBeInTheDocument();
   const series = option().series[0];
   expect(series.type).toBe('graph');
   expect(series.roam).toBe(true);
-  expect(series.draggable).toBe(true);
   expect([series.left, series.top, series.width]).toEqual(['center', 'center', 2]);
   expect(series.height).toBeGreaterThanOrEqual(100);
   expect(series.height).toBeLessThan(200);
-  expect(screen.getByRole('img')).toHaveStyle({ overflow: 'auto' });
-  expect(series.links.length).toBeGreaterThan(1);
   expect(series.links[0]).toMatchObject({
     name: 'pod-logs',
     source: 'k8s:Pod.v1',
-    lineStyle: { curveness: 0 },
-    symbol: ['none', 'none'],
-  });
-  expect(series.links.at(-1)).toMatchObject({
-    name: 'pod-logs',
     target: 'log:record',
-    symbol: ['none', 'arrow'],
   });
-  expect(series.data.slice(2)).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        symbolSize: 0,
-        draggable: false,
-        label: { show: false },
-      }),
-    ]),
-  );
+  expect(series.edgeSymbol).toEqual(['none', 'arrow']);
   expect(series.label.formatter({ name: 'k8s:Pod.v1' })).toBe('{name|Pod} {count|7/12} {name|⋮}');
   const symbol = decodeURIComponent(series.data[0]!.symbol);
   expect(symbol).toContain('viewBox="0 0 512 512"'); // Font Awesome cube for k8s:Pod.v1
@@ -178,7 +162,7 @@ test("uses Perses EChart's draggable graph with class icons, count badge, and sa
   expect(symbol).toContain('M50 45v10'); // start crosshair
   expect(symbol).toContain('<circle cx="14"'); // most severe status marker
   expect(option().tooltip.formatter({ dataType: 'node', name: 'k8s:Pod.v1' }).textContent).toContain('warning: 3');
-  expect(option().tooltip.formatter({ dataType: 'edge', name: 'pod-logs:segment:0' }).textContent).toBe(
+  expect(option().tooltip.formatter({ dataType: 'edge', name: 'pod-logs' }).textContent).toBe(
     'pod logspod events',
   );
 });
@@ -207,21 +191,20 @@ test('uses distinct Material status icons for error, warning and info badges', (
   symbols.forEach((svg) => expect(svg).toContain('transform="translate(6 6) scale(.67)"'));
 });
 
-test('refresh shares the view toolbar but uses an icon distinct from reset', () => {
+test('refresh shares the view toolbar but uses an icon distinct from fit', () => {
   const onRefresh = vi.fn();
   render(<Korrel8rTopology graph={graph} onRefresh={onRefresh} />);
   const refresh = screen.getByRole('button', {
     name: 'Refresh Korrel8r graph',
   });
-  const reset = screen.getByRole('button', { name: 'Reset View' });
   const fit = screen.getByRole('button', { name: 'Fit to Screen' });
   // The refresh button sits in a span so its Tooltip works when disabled.
   const refreshWrapper = refresh.closest('span');
-  expect(refreshWrapper?.parentElement).toBe(reset.parentElement);
+  expect(refreshWrapper?.parentElement).toBe(fit.parentElement);
   expect(refreshWrapper?.parentElement?.lastElementChild).toBe(refreshWrapper);
   expect(refresh).toHaveClass('MuiIconButton-colorPrimary');
-  const icons = [refresh, reset, fit].map((button) => button.querySelector('path')?.getAttribute('d'));
-  expect(new Set(icons).size).toBe(3);
+  const icons = [refresh, fit].map((button) => button.querySelector('path')?.getAttribute('d'));
+  expect(new Set(icons).size).toBe(2);
   fireEvent.click(refresh);
   expect(onRefresh).toHaveBeenCalledTimes(1);
 });
@@ -235,9 +218,9 @@ test('remembers the layout direction across remounts', () => {
   expect(option().series[0].data[1]!.y).toBe(0); // still LR
 });
 
-test('direction, zoom and reset controls use the graph chart without navigation', () => {
+test('direction, zoom and fit controls use the graph chart without navigation', () => {
   const onNodeClick = vi.fn();
-  render(<Korrel8rTopology graph={graph} onNodeClick={onNodeClick} />);
+  renderWithActions(graph, { onNodeClick });
   mockChartProps.onEvents.click!({ dataType: 'node', name: 'k8s:Pod.v1' });
   expect(onNodeClick).toHaveBeenCalledWith(graph.nodes[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Zoom In' }));
@@ -253,7 +236,7 @@ test('direction, zoom and reset controls use the graph chart without navigation'
   expect(after.x).toBeGreaterThan(80);
   expect(after.x).toBeLessThan(150);
   expect(after.y).toBe(0);
-  fireEvent.click(screen.getByRole('button', { name: 'Reset View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Fit to Screen' }));
   expect(mockSetOption).toHaveBeenCalledWith({
     series: [
       expect.objectContaining({
@@ -265,6 +248,14 @@ test('direction, zoom and reset controls use the graph chart without navigation'
   });
   expect(screen.getByRole('button', { name: 'Fit to Screen' })).toBeInTheDocument();
 });
+
+function renderWithActions(topology: TopologyGraph, actions: TopologyActions): ReturnType<typeof render> {
+  return render(
+    <TopologyActionsContext.Provider value={actions}>
+      <Korrel8rTopology graph={topology} />
+    </TopologyActionsContext.Provider>,
+  );
+}
 
 // Module-scope constant: a stable context value, constructed once for the test below.
 const contextActions = {
@@ -294,15 +285,8 @@ test('dispatches graph clicks and query selections through optional context acti
     }),
   );
   expect(onEdgeClick).toHaveBeenCalledWith(graph.edges[0]);
-  act(() =>
-    mockChartProps.onEvents.click!({
-      dataType: 'edge',
-      name: `${graph.edges[0]!.id}:segment:1`,
-    }),
-  );
-  expect(onEdgeClick).toHaveBeenCalledTimes(2);
   act(() => mockChartProps.onEvents.click!({ dataType: 'edge', name: 'unknown' }));
-  expect(onEdgeClick).toHaveBeenCalledTimes(2);
+  expect(onEdgeClick).toHaveBeenCalledTimes(1);
   act(() =>
     mockChartProps.onEvents.contextmenu!({
       dataType: 'node',
@@ -407,95 +391,9 @@ test('measures panel resizes through the native ResizeObserver', () => {
   }
 });
 
-test('updates the scroll surface on zoom and after dragging a node', () => {
-  render(<Korrel8rTopology graph={graph} />);
-  const canvas = screen.getByRole('img').firstElementChild!;
-  const initialClass = canvas.className;
-  fireEvent.click(screen.getByRole('button', { name: 'Zoom In' }));
-  expect(canvas.className).not.toBe(initialClass);
-  act(() =>
-    mockChartProps.onRoam({
-      getOption: () => ({ series: [{ zoom: 3 }] }),
-      setOption: mockSetOption,
-    }),
-  );
-  expect(canvas.className).not.toBe(initialClass);
-  const bendBefore = option().series[0].data[2]!;
-  act(() => mockChartProps.onNodeMoved('log:record', { x: -500, y: -300 }));
-  expect(canvas.className).not.toBe(initialClass);
-  expect(option().series[0].data[2]).not.toMatchObject({
-    x: bendBefore.x,
-    y: bendBefore.y,
-  });
-  expect(option().series[0].data[0]).toMatchObject({ x: 0, y: 0 });
-  expect(option().series[0].data[1]).toMatchObject({ x: -500, y: -300 });
-  fireEvent.click(screen.getByRole('button', { name: 'Reset View' }));
-  expect(option().series[0].data[1]).not.toMatchObject({ x: -500, y: -300 });
-  expect(canvas.className).toBe(initialClass);
-});
-
-test('pans at a stable size, then exposes scrollbars on mouse release outside the viewport', () => {
-  render(<Korrel8rTopology graph={graph} />);
-  const viewport = screen.getByRole('img');
-  vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({ width: 120, height: 100 } as DOMRect);
-  act(() => window.dispatchEvent(new Event('resize')));
-  const canvas = viewport.firstElementChild!;
-  const initialClass = canvas.className;
-  act(() => mockChartProps.onRoam({ getOption: () => ({ series: [{ zoom: 1 }] }) }, { dx: 100, dy: -75 }));
-  act(() => mockChartProps.onRoam({ getOption: () => ({ series: [{ zoom: 1 }] }) }, { dx: 100, dy: -75 }));
-  // No canvas resize while the pointer is down: ECharts retains its center.
-  expect(canvas.className).toBe(initialClass);
-  act(() => window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
-  expect(canvas.className).not.toBe(initialClass);
-  expect(viewport.scrollLeft).toBeGreaterThan(0);
-  expect(viewport.scrollTop).toBeGreaterThan(0);
-  fireEvent.click(screen.getByRole('button', { name: 'Reset View' }));
-  expect(canvas.className).toBe(initialClass);
-});
-
-test('reset cancels an unfinished graph pan', () => {
-  render(<Korrel8rTopology graph={graph} />);
-  const canvas = screen.getByRole('img').firstElementChild!;
-  const initialClass = canvas.className;
-  act(() => mockChartProps.onRoam({ getOption: () => ({ series: [{ zoom: 1 }] }) }, { dx: 200, dy: 100 }));
-  fireEvent.click(screen.getByRole('button', { name: 'Reset View' }));
-  act(() => window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
-  expect(canvas.className).toBe(initialClass);
-});
-
-test('fit to screen keeps dragged nodes but reset view restores the layout', () => {
-  render(<Korrel8rTopology graph={graph} />);
-  const viewport = screen.getByRole('img');
-  vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({ width: 120, height: 100 } as DOMRect);
-  act(() => window.dispatchEvent(new Event('resize')));
-  act(() => mockChartProps.onNodeMoved('log:record', { x: 450, y: 300 }));
-  const before = option().series[0].data[1]!;
-  expect(before).toMatchObject({ x: 450, y: 300 });
-  fireEvent.click(screen.getByRole('button', { name: 'Zoom In' }));
-  viewport.scrollLeft = 90;
-  viewport.scrollTop = 70;
-  fireEvent.click(screen.getByRole('button', { name: 'Fit to Screen' }));
-  expect(viewport.scrollLeft).toBe(0);
-  expect(viewport.scrollTop).toBe(0);
-  expect(mockSetOption).toHaveBeenCalledWith({
-    series: [
-      expect.objectContaining({
-        id: 'korrel8r-topology',
-        zoom: 1,
-        center: null,
-      }),
-    ],
-  });
-  expect(option().series[0].data[1]).toMatchObject({ x: 450, y: 300 });
-  expect(option().series[0]).toHaveProperty('zoom', 1);
-  expect(option().series[0].data[1]!.symbolSize).toBeLessThan(before.symbolSize);
-  fireEvent.click(screen.getByRole('button', { name: 'Reset View' }));
-  expect(option().series[0].data[1]).toMatchObject({ x: 0, y: 116 });
-});
-
 test('right-click menu shows sorted queries; callbacks are optional and never navigate', () => {
   const onQuerySelect = vi.fn();
-  render(<Korrel8rTopology graph={graph} onQuerySelect={onQuerySelect} />);
+  renderWithActions(graph, { onQuerySelect });
   const preventDefault = vi.fn();
   act(() =>
     mockChartProps.onEvents.contextmenu!({
@@ -562,7 +460,7 @@ test('constrains long menu queries, reveals the full text on focus, and selects 
     y: 10,
     toJSON: (): object => ({}),
   }));
-  render(<Korrel8rTopology graph={{ nodes: [node], edges: [] }} onQuerySelect={onQuerySelect} />);
+  renderWithActions({ nodes: [node], edges: [] }, { onQuerySelect });
   act(() =>
     mockChartProps.onEvents.contextmenu!({
       dataType: 'node',
@@ -609,19 +507,17 @@ test('copy icon copies the full query without selecting it or closing the menu',
   }));
   try {
     const onQuerySelect = vi.fn();
-    render(
-      <Korrel8rTopology
-        graph={{
-          nodes: [
-            {
-              ...graph.nodes[0]!,
-              queries: [{ query, count: 1, statuses: [] }],
-            },
-          ],
-          edges: [],
-        }}
-        onQuerySelect={onQuerySelect}
-      />,
+    renderWithActions(
+      {
+        nodes: [
+          {
+            ...graph.nodes[0]!,
+            queries: [{ query, count: 1, statuses: [] }],
+          },
+        ],
+        edges: [],
+      },
+      { onQuerySelect },
     );
     act(() =>
       mockChartProps.onEvents.contextmenu!({
@@ -651,23 +547,17 @@ test('copy icon copies the full query without selecting it or closing the menu',
   }
 });
 
-test('parallel links follow distinct Dagre routes and unavailable nodes have no actions', () => {
+test('parallel links are curved apart and unavailable nodes have no actions', () => {
   const unavailable: TopologyGraph = {
     nodes: [{ ...graph.nodes[0]!, unavailableReason: 'Destination disabled' }, graph.nodes[1]!],
     edges: [graph.edges[0]!, { ...graph.edges[0]!, id: 'another' }],
   };
   const onNodeClick = vi.fn();
   const onQuerySelect = vi.fn();
-  render(<Korrel8rTopology graph={unavailable} onNodeClick={onNodeClick} onQuerySelect={onQuerySelect} />);
-  const routed = option().series[0];
-  const paths = ['pod-logs', 'another'].map((id) =>
-    (routed.links as Array<{ name?: string; target: string }>).filter((link) => link.name === id),
-  );
-  expect(paths[0]!.length).toBeGreaterThan(1);
-  expect(paths[1]!.length).toBeGreaterThan(1);
-  expect(paths[0]!.map((link) => link.target)).not.toEqual(paths[1]!.map((link) => link.target));
-  const waypointPositions = routed.data.slice(2).map(({ x, y }: { x: number; y: number }) => [x, y]);
-  expect(new Set(waypointPositions.map((point: number[]) => point.join(','))).size).toBeGreaterThan(1);
+  renderWithActions(unavailable, { onNodeClick, onQuerySelect });
+  const links = option().series[0].links;
+  expect(links).toHaveLength(2);
+  expect(links[0]!.lineStyle.curveness).not.toBe(links[1]!.lineStyle.curveness);
   expect(option().series[0].label.formatter({ name: 'k8s:Pod.v1' })).not.toContain('⋮');
   mockChartProps.onEvents.click!({ dataType: 'node', name: 'k8s:Pod.v1' });
   expect(onNodeClick).not.toHaveBeenCalled();

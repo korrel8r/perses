@@ -13,15 +13,15 @@
 
 import type { Theme } from '@mui/material';
 import { init, use } from 'echarts/core';
-import type { ECharts } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
-
-import { listenForNodeDrags } from './TopologyChart';
-import { layoutTopologyWithRoutes, topologyCanvasSize, topologySpan } from './topologyLayout';
+import { TopologyChart } from './TopologyChart';
+import { layoutTopology, topologyCanvasSize, topologySpan } from './topologyLayout';
 import { topologyOption } from './topologyOption';
 import type { TopologyGraph } from './toTopologyGraph';
 
-test('real ECharts retains edge callback names and renders Dagre-routed segments', () => {
+void TopologyChart; // importing registers the graph series
+
+test('real ECharts retains edge callback names and renders parallel links', () => {
   use([SVGRenderer]);
   const graph: TopologyGraph = {
     nodes: ['a', 'b'].map((id) => ({
@@ -37,7 +37,7 @@ test('real ECharts retains edge callback names and renders Dagre-routed segments
       { id: 'second', source: 'a', target: 'b', ruleNames: [] },
     ],
   };
-  const { positions, routes } = layoutTopologyWithRoutes(graph, 'TB');
+  const positions = layoutTopology(graph, 'TB');
   const palette = {
     text: { primary: '#222', secondary: '#888', disabled: '#aaa' },
     background: { paper: '#fff' },
@@ -50,7 +50,7 @@ test('real ECharts retains edge callback names and renders Dagre-routed segments
     height: 400,
   });
   try {
-    chart.setOption(topologyOption(graph, positions, 1, 1, palette, routes));
+    chart.setOption(topologyOption(graph, positions, 1, 1, palette));
     const model = (
       chart as unknown as {
         getModel: () => { getSeriesByIndex: (index: number) => unknown };
@@ -66,15 +66,10 @@ test('real ECharts retains edge callback names and renders Dagre-routed segments
       };
     };
     const edgeData = model.getGraph().edgeData;
-    expect(edgeData.count()).toBeGreaterThan(2);
-    expect(Array.from({ length: edgeData.count() }, (_, i) => edgeData.getName(i))).toEqual(
-      expect.arrayContaining(['first:segment:0', 'second:segment:0']),
-    );
-    const routedGraph = model.getGraph();
+    expect(edgeData.count()).toBe(2);
+    expect(Array.from({ length: edgeData.count() }, (_, i) => edgeData.getName(i))).toEqual(['first', 'second']);
     for (let i = 0; i < edgeData.count(); i++) {
-      expect(routedGraph.getEdgeByIndex(i).getVisual('toSymbol')).toBe(
-        edgeData.getName(i).endsWith(':segment:0') ? 'none' : 'arrow',
-      );
+      expect(model.getGraph().getEdgeByIndex(i).getVisual('toSymbol')).toBe('arrow');
     }
     expect(chart.renderToSVGString()).toContain('<path');
   } finally {
@@ -82,67 +77,6 @@ test('real ECharts retains edge callback names and renders Dagre-routed segments
   }
 });
 
-test('tracks a node after dragging it beyond the canvas edge', () => {
-  type Handler = (event: {
-    name?: string;
-    dataType?: string;
-    target?: {
-      x: number;
-      y: number;
-      draggable?: boolean;
-      parent?: { x: number; y: number };
-    };
-  }) => void;
-  const chartHandlers = new Map<string, Handler>();
-  const zrHandlers = new Map<string, Handler>();
-  const instance = {
-    on: (name: string, handler: Handler): Map<string, Handler> => chartHandlers.set(name, handler),
-    getZr: (): object => ({
-      on: (name: string, handler: Handler): Map<string, Handler> => zrHandlers.set(name, handler),
-    }),
-  } as unknown as ECharts;
-  const moved = vi.fn();
-  listenForNodeDrags(instance, moved);
-  chartHandlers.get('mousedown')!({ name: 'k8s:Pod.v1', dataType: 'node' });
-  zrHandlers.get('dragend')!({
-    target: { draggable: true, x: 0, y: 0, parent: { x: -400, y: 600 } },
-  });
-  expect(moved).toHaveBeenCalledWith('k8s:Pod.v1', { x: -400, y: 600 });
-  zrHandlers.get('dragend')!({ target: { x: 0, y: 0 } });
-  expect(moved).toHaveBeenCalledTimes(1);
-});
-
-test('ignores drags armed by a non-left mousedown, such as a right-click', () => {
-  type Handler = (event: {
-    name?: string;
-    dataType?: string;
-    event?: { button?: number };
-    target?: { x: number; y: number; draggable?: boolean; parent?: unknown };
-  }) => void;
-  const chartHandlers = new Map<string, Handler>();
-  const zrHandlers = new Map<string, Handler>();
-  const instance = {
-    on: (name: string, handler: Handler): Map<string, Handler> => chartHandlers.set(name, handler),
-    getZr: (): object => ({
-      on: (name: string, handler: Handler): Map<string, Handler> => zrHandlers.set(name, handler),
-    }),
-  } as unknown as ECharts;
-  const moved = vi.fn();
-  listenForNodeDrags(instance, moved);
-  // Right-press opens the context menu; it must not arm a node drag.
-  chartHandlers.get('mousedown')!({
-    name: 'k8s:Pod.v1',
-    dataType: 'node',
-    event: { button: 2 },
-  });
-  zrHandlers.get('dragend')!({
-    target: { draggable: true, x: 0, y: 0, parent: { x: -400, y: 600 } },
-  });
-  expect(moved).not.toHaveBeenCalled();
-});
-
-// A canvas mock hides missing chart registrations. Render a real ECharts graph
-// without a browser to catch a blank chart if GraphChart isn't installed.
 test('registers the graph series on the same ECharts core that renders it', () => {
   use([SVGRenderer]);
   const chart = init(null, undefined, {
@@ -180,59 +114,6 @@ test('registers the graph series on the same ECharts core that renders it', () =
   }
 });
 
-test("ECharts drags the symbol's parent while the child stays at the origin", () => {
-  use([SVGRenderer]);
-  const chart = init(null, undefined, {
-    renderer: 'svg',
-    ssr: true,
-    width: 200,
-    height: 200,
-  });
-  try {
-    chart.setOption({
-      series: [
-        {
-          type: 'graph',
-          layout: 'none',
-          draggable: true,
-          data: [
-            { name: 'root', x: 0, y: 0 },
-            { name: 'neighbor', x: 0, y: 86 },
-          ],
-        },
-      ],
-    });
-    const series = (
-      chart as unknown as {
-        getModel: () => {
-          getSeriesByIndex: (index: number) => {
-            getData: () => {
-              getItemGraphicEl: (index: number) => {
-                childAt: (index: number) => {
-                  x: number;
-                  y: number;
-                  parent: { x: number; y: number; updateTransform: () => void };
-                  drift: (dx: number, dy: number) => void;
-                };
-              };
-            };
-          };
-        };
-      }
-    )
-      .getModel()
-      .getSeriesByIndex(0);
-    const symbol = series.getData().getItemGraphicEl(1).childAt(0);
-    const originalY = symbol.parent.y;
-    symbol.parent.updateTransform(); // SSR has no paint pass to initialize transform.
-    symbol.drift(20, 30);
-    expect(symbol.y).toBe(0);
-    expect(symbol.parent.y).toBe(originalY + 30);
-  } finally {
-    chart.dispose();
-  }
-});
-
 test('fits a layered graph to a small viewport without clipping the last label', () => {
   use([SVGRenderer]);
   const graph: TopologyGraph = {
@@ -249,7 +130,7 @@ test('fits a layered graph to a small viewport without clipping the last label',
       { id: 'middle-last', source: 'Middle', target: 'Last', ruleNames: [] },
     ],
   };
-  const positions = layoutTopologyWithRoutes(graph, 'TB').positions;
+  const positions = layoutTopology(graph, 'TB');
   const natural = topologyCanvasSize(graph, positions);
   const fit = Math.min(1, 100 / natural.width, 80 / natural.height);
   const span = topologySpan(positions);
@@ -314,7 +195,7 @@ test.each(['LR', 'TB'] as const)('keeps %s labels and circular symbols inside th
       { id: 'second-last', source: 'Second', target: 'Last', ruleNames: [] },
     ],
   };
-  const positions = layoutTopologyWithRoutes(graph, direction).positions;
+  const positions = layoutTopology(graph, direction);
   const size = topologyCanvasSize(graph, positions);
   const span = topologySpan(positions);
   const chart = init(null, undefined, {

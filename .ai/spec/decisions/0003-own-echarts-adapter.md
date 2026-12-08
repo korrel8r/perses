@@ -9,8 +9,8 @@ Perses's `EChart` component does not register `GraphChart`, does not forward `gr
 
 ## Decision
 
-`TopologyChart.tsx` is a small adapter that registers `GraphChart`, `TooltipComponent` and `CanvasRenderer` on the shared `echarts` singleton, initializes the instance, wires click/contextmenu/graphroam/drag events, and uses a `ResizeObserver`. Layout is computed with Dagre; edge bends are emulated with invisible waypoint nodes.
+`TopologyChart.tsx` is a small adapter that registers `GraphChart`, `TooltipComponent` and `CanvasRenderer` on the shared `echarts` singleton, initializes the instance, wires click/contextmenu/graphroam events, and uses a `ResizeObserver`. Layout is computed with Dagre.
 
 ## Consequences
-- Full control over zoom/pan/drag behavior; more code to maintain (and test).
+- Full control over zoom/pan behavior; more code to maintain (and test).
 - `echarts` must remain a shared singleton in the federation config.
