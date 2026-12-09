@@ -1,6 +1,10 @@
 # Korrel8r Perses plugin
 
-Explore Korrel8r's related resources and observability signals in an interactive Perses graph. This repository develops the **Korrel8r plugin** (a Korrel8r datasource and a Korrel8r graph panel) before it is contributed to [perses/plugins](https://github.com/perses/plugins).
+Explore Korrel8r's related resources and observability signals in an interactive Perses graph. 
+
+This repository is a prototype **Korrel8r perses plugin** including a datasource and a graph panel.
+The goal is to refactor and contribute to [perses/plugins](https://github.com/perses/plugins).
+See [this discussion](https://github.com/perses/perses/discussions/4814) for more.
 
 ## Layout
 
