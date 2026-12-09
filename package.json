@@ -1,0 +1,79 @@
+{
+  "name": "korrel8r-perses-plugins",
+  "description": "Staging repository for the Korrel8r Perses plugin, laid out like perses/plugins",
+  "version": "0.1.0",
+  "homepage": "https://github.com/perses/plugins/blob/main/README.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perses/plugins.git"
+  },
+  "bugs": {
+    "url": "https://github.com/perses/plugins/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "dev": "turbo run dev --concurrency 20",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint -- --fix",
+    "format": "turbo run format:root",
+    "format:check": "turbo run format:root:check",
+    "format:root": "oxfmt",
+    "format:root:check": "oxfmt --check",
+    "test": "turbo run test",
+    "type-check": "turbo run type-check",
+    "doctor": "npx react-doctor@latest"
+  },
+  "workspaces": [
+    "korrel8r"
+  ],
+  "peerDependencies": {
+    "@types/react-dom": "^18.3.0 || ^19.0.0",
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@module-federation/rsbuild-plugin": "^2.9.1",
+    "@perses-dev/client": "^0.56.0-beta.4",
+    "@perses-dev/components": "^0.56.0-beta.4",
+    "@perses-dev/dashboards": "^0.56.0-beta.4",
+    "@perses-dev/explore": "^0.56.0-beta.4",
+    "@perses-dev/plugin-system": "^0.56.0-beta.4",
+    "@perses-dev/spec": "^0.4.0-beta.1",
+    "@rsbuild/core": "^2.2.13",
+    "@rsbuild/plugin-react": "^2.1.1",
+    "@swc/cli": "^0.8.1",
+    "@swc/core": "^1.16.18",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^13.5.0",
+    "@types/color-hash": "^2.0.0",
+    "@types/express": "^5.0.0",
+    "@types/lodash": "^4.17.5",
+    "concurrently": "^10.0.5",
+    "cross-env": "^7.0.3",
+    "express": "^4.21.3",
+    "jsdom": "^27.0.0",
+    "mdi-material-ui": "^7.9.2",
+    "oxfmt": "0.70.0",
+    "oxlint": "1.85.0",
+    "oxlint-plugin-react-doctor": "0.9.12",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "react-hook-form": "^7.87.0",
+    "react-router": "^6.30.6",
+    "react-router-dom": "^6.30.6",
+    "ts-node": "^10.9.2",
+    "turbo": "^2.6.1",
+    "typescript": "^7.0.2",
+    "use-resize-observer": "^10.0.0",
+    "vitest": "^4.1.11",
+    "zod": "^4.5.4"
+  },
+  "packageManager": "npm@11.17.0"
+}
