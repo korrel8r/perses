@@ -1,41 +1,41 @@
 <!--
 Draft reply to github.com/perses/perses/discussions/4814 (Design Discussions).
-Post as a comment, replying after the summary comment. Not yet posted.
+POSTED (2026-12-11) as a comment in that discussion:
+https://github.com/perses/perses/discussions/4814#discussioncomment-20271404
 -->
 
 Here's a more detailed plan, it needs more than a `perses/spec` PR, so we'd like feedback on the approach.
 
 ## Design
 
-**1. Canvas model extension.** Add optional per-item presentation to Canvas's existing node and edge model: `status`, `badges`, `emphasis`, `tooltip`, `disabled`, a context `menu`, edge labels, and a layered (dagre) layout alongside the existing force layout. All fields are optional and backward compatible; a spec without them renders exactly as today.
+**1. Canvas model extension.** Add optional per-item presentation to Canvas's existing node and edge model: `status`, `badges`, `tooltip`, a context `menu`, edge labels and tooltips, and layered (dagre) layouts (`top-down`, `left-right`) alongside the existing force layout. All fields are optional and backward compatible; a spec without them renders exactly as today.
 
 **2. `GraphData` and `GraphQuery`.** A new query data type and query plugin type. Its shape deliberately mirrors the Canvas additions, so rendering is a direct mapping:
 
 ```ts
-interface GraphData { nodes: GraphDataNode[]; edges: GraphDataEdge[]; metadata?: BaseMetadata }
+interface GraphData { nodes: GraphDataNode[]; edges: GraphDataEdge[] }
 
 interface GraphDataNode {
   id: string;
   label?: string;
-  category?: string;      // class of thing, drives icon
-  icon?: string;
-  value?: number;         // feeds Canvas's existing threshold colour/size pipeline
+  kind?: 'rectangle' | 'icon' | 'text';   // as in Canvas
+  icon?: string;                          // Canvas icon name; the source picks it
   status?: ItemStatus;    // 'ok' | 'info' | 'warning' | 'error'
-  badges?: Badge[];
+  badges?: Badge[];       // { text, status? }
   tooltip?: string;
-  menu?: MenuItem[];
-  emphasis?: 'primary' | 'secondary';
-  disabled?: boolean;
-  disabledReason?: string;
+  menu?: MenuItem[];      // { id, label, badges?, copyText?, attributes? }
   attributes?: Record<string, unknown>;   // source-specific; never rendered
 }
 
 interface GraphDataEdge {
   id?: string; source: string; target: string;
-  label?: string; value?: number; status?: ItemStatus; tooltip?: string;
-  bidirectional?: boolean; attributes?: Record<string, unknown>;
+  label?: string; tooltip?: string;
+  attributes?: Record<string, unknown>;
 }
 ```
+
+It is the Canvas node/edge model minus geometry and presentation (position, size, colour and size modes, anchors, stroke, query bindings), so the mapping is a plain copy plus layout. A numeric `value` for threshold colouring is deliberately left out until a source needs it.
+
 
 **3. Korrel8r datasource and `GraphQuery` plugin** in `perses/plugins`, converting the Korrel8r REST graph to `GraphData`, with its own query editor. This is the only Korrel8r-specific part.
 

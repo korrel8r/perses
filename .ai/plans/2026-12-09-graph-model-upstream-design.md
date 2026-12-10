@@ -1,7 +1,9 @@
 # Design: generic graph model, panel, query type, and Korrel8r datasource (upstream)
 
 Date: 2026-12-09
-Status: draft, awaiting approval
+Status: in progress. Implemented locally and unpushed: PR 1a and PR 1b/1c
+(`4d41313c`/`7fbf06ee`); remaining: Task 9 (1b), Tasks 10/9c/11 (1c). PRs 2–3 not
+started; RFC drafted, not yet posted
 
 ## Intent
 
@@ -14,8 +16,8 @@ The goal is **upstream adoption**: Korrel8r correlation graphs should render in 
 stock, generic machinery. That means four layers:
 
 1. **Graph data model (generic)** — the Canvas panel's existing, implied node/edge model, extended
-   with what a rich correlation graph needs: context menus, node decorations (badges, status,
-   emphasis), tooltips, disabled items, edge labels, and a layered layout.
+   with what a rich correlation graph needs: context menus, node decorations (badges, status),
+   tooltips, edge labels and tooltips, and a layered layout.
 2. **Panel** — the existing `canvas` panel, extended to render that model.
 3. **Graph query type (generic)** — `GraphData` as a Perses query data type and `GraphQuery` as a
    query plugin type, so any datasource can feed a graph panel.
@@ -43,7 +45,7 @@ graph panel useful to Perses users who have no Korrel8r.
 - A `GraphQuery`/`GraphData` contract in Perses core that a Korrel8r datasource can implement, and
   that other sources (service maps, dependency graphs, Kubernetes topologies) could implement too.
 - Feature parity with the prototype: icons, counts, status chips, per-node query menu, start/goal
-  emphasis, directed layered layout with a TB/LR toggle, zoom/pan/fit, tooltips.
+  marking (as badges), directed layered layout with a TB/LR toggle, zoom/pan/fit, tooltips.
 - Navigation from graph items via an embedder-supplied link resolver, rendered as real links.
 - Each upstream PR is independently justifiable and independently mergeable.
 
@@ -119,7 +121,7 @@ get wrong.
 
 Canvas's **implied graph model** (`canvas/src/model.ts`):
 
-- `NodeSpec`: `id`, `position`, `width`, `height`, `kind: rectangle|icon|text`, `label`,
+- `NodeSpec` (before this work): `id`, `position`, `width`, `height`, `kind: rectangle|icon|text`, `label`,
   `labelPosition`, `labelPadding`, `icon`, `url`, `background`, `backgroundImage`, `queryIndex`,
   `colorMode: threshold|fixed`, `color`, `sizeMode: fixed|threshold`.
 - `EdgeSpec`: `id`, `name`, `source`, `target`, `sourceAnchor`/`targetAnchor`, `freeEndpoint`,
@@ -146,11 +148,20 @@ in `.ai/spec/what/graph-panel.md` rules 15–28 — that file is the acceptance 
 
 ### Layer 1+2 — PR 1: Canvas graph model and renderer (`perses/plugins`)
 
+PR 1 is split into three PRs: **1a** (the `perses/shared` link-resolver extension point), **1b**
+(the Canvas model, renderer, menus and layout — everything below except link resolution, plus
+Task 9), and **1c** (the Canvas link-resolution wiring, consuming 1a; plan:
+`.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`). The split is mechanical — the link work is
+already its own commit (`7fbf06ee`, `itemLinks.ts` and its wiring) — and only 1c depends on 1a.
+See "Sequencing" for why 1a + 1c land last.
+
 Extend `model.ts` additively. All fields optional; absent fields render exactly as today.
 
-Node decorations:
-
-Link resolution (its own small `perses/shared` PR, landed first — see Sequencing):
+**1c — link resolution** (consuming PR 1a). Positive link behaviour is tested **vitest only**:
+panels wrapped in the real `LinkResolverProvider` with a stub resolver, asserting rendered
+`<a href>`, resolver-over-authored-`url` precedence, and `sanitizeUrl` on resolver output. No
+resolver scaffolding is added to the e2e dev app — standalone Perses has no host, so Playwright
+adds only negative assertions (no provider → no links; authored `url`s still navigate).
 
 ```ts
 /** An item a host application may be able to turn into a URL. Not graph-specific. */
@@ -174,79 +185,83 @@ open-in-new-tab). Canvas resolves nodes, edges and menu items through it. When n
 mounted, or the resolver returns `undefined`, the item is simply not a link: no href, no pointer
 cursor, no click navigation. Returned URLs are sanitized exactly like `NodeSpec.url` is today.
 
+The `attributes` fields ship in **1b** as inert placeholders ("never rendered"): PR 2's `GraphData`
+needs them, PR 3 populates them, and 1c later hands them to the resolver.
+
+Node decorations, menus and layout (as implemented in `~/src/perses-plugins/canvas/src/model.ts`):
+
 ```ts
 type ItemStatus = 'ok' | 'info' | 'warning' | 'error';
 
 interface Badge {
   text: string;            // e.g. "17" or "3/17"
-  status?: ItemStatus;     // colour; default neutral
-  position?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  status?: ItemStatus;     // colour; default neutral. Order in the array is the display order.
 }
 
 interface NodeSpec {
   // ...existing fields
   badges?: Badge[];
-  status?: ItemStatus;     // node-level emphasis colour (border/halo)
-  emphasis?: 'primary' | 'secondary';   // "this is where you started / what you asked for"
-  tooltip?: string;        // plain text or a small structured block (see open calls)
-  disabled?: boolean;
-  disabledReason?: string; // shown in the tooltip; suppresses click and menu
+  status?: ItemStatus;     // severity reported by the data; non-ok adds a glyph on the node
+  tooltip?: string;        // plain text
   menu?: MenuItem[];
+  attributes?: Record<string, unknown>;   // never rendered; handed to the link resolver
 }
 
 interface MenuItem {
   id: string;
   label: string;
-  description?: string;
   badges?: Badge[];
   copyText?: string;       // canvas handles clipboard, with success/failure feedback
   attributes?: Record<string, unknown>;   // passed to the link resolver
 }
+
+interface EdgeSpec {
+  // ...existing fields
+  label?: string;          // static caption, as opposed to the value-interpolated templates
+  tooltip?: string;
+  attributes?: Record<string, unknown>;
+}
+
+type GraphLayoutKind = 'force' | 'top-down' | 'left-right';
+interface GraphLayoutSpec { kind: GraphLayoutKind }   // CanvasSpec.layout
 ```
 
-Edges gain `label?: string`, `status?: ItemStatus`, `tooltip?: string`, and parallel edges between
-the same pair must render distinguishably (the prototype's rule links are a multigraph).
+Deliberately **not** in the model (removed during implementation as presentation or without a
+consumer): `emphasis`, `disabled`/`disabledReason`, `Badge.position`, `MenuItem.description`, edge
+`status`, and a separate layout `direction` (it is folded into `kind`). Consequences:
+
+- An unavailable item is expressed as a node with no `menu`, no resolvable link, and a `tooltip`
+  giving the reason; Canvas renders such a node inert (no pointer cursor, no click).
+- "Start"/"goal" emphasis is expressed by the data source as a `badge` (e.g. text `start`/`goal`);
+  Canvas has no emphasis concept. If parity review shows a badge is not enough, add one focused
+  field in a later PR rather than speculatively now.
+- Parallel edges are not separately rendered, and self-edges are not drawn. A source with several
+  relations between one pair of nodes merges them into one edge whose `label`/`tooltip` lists them.
 
 Layout:
 
-```ts
-interface GraphLayoutSpec {
-  kind: 'force' | 'layered';     // default 'force' (today's behaviour)
-  direction?: 'TB' | 'LR';       // layered only, default 'TB'
-}
-```
+`layout.kind` selects `force` (Canvas's existing deterministic simulation, still the default for
+generated graphs, so existing dashboards are unchanged), or `top-down`/`left-right` (layered, routed
+edges, prototype rule 20, via `@dagrejs/dagre`, lazily loaded). Both are deterministic (id-sorted
+input). The new dependency is called out in the PR description.
 
-Both layouts ship and are selectable; neither replaces the other. `force` is Canvas's existing
-deterministic force simulation (`utils/graphLayout.ts`) and stays the default, so current
-behaviour and existing dashboards are unchanged. `layered` is a layered directed layout with
-routed edges (prototype rule 20), implemented with `@dagrejs/dagre` as the prototype does:
-correlation graphs are directed and only readable when layered, and re-implementing dagre is not
-worth it. Determinism (id-sorted input) applies to both. The new dependency is called out in the
-PR description, and the layered layout is loaded lazily so dashboards that never select it do not
-pay for it.
+Interaction (full end state, after 1c; until then, items fall back to authored `url`s):
 
-Interaction contract — three kinds of click target, all additive to today's `url` behaviour:
+- A node is a link when the resolver returns a URL (1c), else when its authored `url` is set. Otherwise
+  left click opens `menu` if non-empty, else does nothing. Right click always opens `menu`. Edges
+  follow the same link rules.
+- Menu items are links when resolved; `copyText` items copy with success/failure feedback; items
+  with neither render disabled.
+- No callback/event dispatch: `ItemAction`/`executeAction` is authored configuration, not
+  data-supplied menu entries, and stays out of scope.
 
-- A node is a link when its authored `url` is set (today's behaviour) or the resolver returns a URL
-  for it; otherwise left click opens `menu` if non-empty, else does nothing.
-- Right click on a node opens `menu`.
-- Edges follow the same rules.
-- Menu items render as links when the resolver resolves them; `copyText` items copy to the
-  clipboard inside Canvas, with success/failure feedback. An item that resolves to nothing and has
-  no `copyText` renders disabled.
-- There is no callback/event dispatch path. `ItemAction`/`executeAction`
-  (`plugin-system/runtime/item-actions`) stays out of scope: it is authored dashboard
-  configuration, not data-supplied menu entries.
+Toolbar: `ZoomControls` gains a direction toggle for layered kinds. It is transient session state;
+`layout.kind` is the persisted default. The prototype's `localStorage` persistence is dropped.
 
-Toolbar: the existing `ZoomControls` gains a layout-direction toggle when `kind: 'layered'`. The
-prototype's `localStorage` persistence of direction is **dropped**: direction is spec state, and
-per-browser hidden state is not a Perses convention.
-
-Also in PR 1: CUE schema (`canvas/schemas/`), Go SDK builders (`canvas/sdk/`), docs
-(`docs/canvas/`), unit tests for every new renderer path, and Playwright coverage for the context
-menu. A test fixture shaped like a real correlation graph (derived from `testdata/` here, with
-Korrel8r names replaced by generic ones) exercises badges, statuses, menus and layered layout
-together, so PR 1 demonstrably supports the eventual consumer without naming it.
+PR 1b also carries the CUE schema, Go SDK, docs, unit tests, Playwright coverage for the context
+menu, and a fixture shaped like a real correlation graph (generic names) exercising badges,
+statuses, menus and layered layout together (Task 9). The fixture asserts no resolved links; those
+assertions are 1c's (Task 9c).
 
 ### Layer 3 — PR 2: `GraphData` and `GraphQuery` (core)
 
@@ -256,22 +271,17 @@ together, so PR 1 demonstrably supports the eventual consumer without naming it.
 interface GraphData {
   nodes: GraphDataNode[];
   edges: GraphDataEdge[];
-  metadata?: BaseMetadata;
 }
 
 interface GraphDataNode {
   id: string;
   label?: string;
-  category?: string;        // drives icon/colour by class of thing
-  icon?: string;
-  value?: number;           // drives threshold colour/size, like a series' last value
+  kind?: 'rectangle' | 'icon' | 'text';   // node shape, as in Canvas; default per Canvas
+  icon?: string;            // Canvas icon-registry name; the source maps its own classes to icons
   status?: ItemStatus;
   badges?: Badge[];
   tooltip?: string;
   menu?: MenuItem[];
-  emphasis?: 'primary' | 'secondary';
-  disabled?: boolean;
-  disabledReason?: string;
   attributes?: Record<string, unknown>;   // not rendered; passed to the link resolver
 }
 
@@ -280,13 +290,18 @@ interface GraphDataEdge {
   source: string;
   target: string;
   label?: string;
-  value?: number;
-  status?: ItemStatus;
   tooltip?: string;
-  bidirectional?: boolean;
   attributes?: Record<string, unknown>;
 }
 ```
+
+`GraphData` is the logical model: the Canvas model minus everything positional or presentational
+(`position`, `width`/`height`, label placement, `url`, `background*`, `color*`,
+`sizeMode`, anchors, `freeEndpoint`, stroke/thickness, `queryIndex` and label templates). `kind` and `icon` are
+kept so a source can choose its own icon per node (Korrel8r maps each class to one); there is
+no separate `category` field. `layout` is panel config, not
+data. Neither nodes nor edges carry a `value`; edges also carry no `status` or `bidirectional` until a source needs them. `Badge`,
+`MenuItem` and `ItemStatus` move to `perses/spec` with the data type and Canvas imports them.
 
 plus `QueryType.GraphQuery: GraphData` and `isValidQueryPluginType`.
 
@@ -299,12 +314,14 @@ regenerated CUE.
 Then back in `perses/plugins`: Canvas declares
 `supportedQueryTypes: ['TimeSeriesQuery', 'GraphQuery']` and gains a third graph source alongside
 Manual and Generated — `GraphData` maps straight onto the internal node/edge model from PR 1 and is
-positioned by the configured layout. `value` flows into the existing threshold colour/size
-pipeline, so graphs get Canvas's legend and thresholds for free.
+positioned by the configured layout.  Threshold colour/size does not apply to `GraphData` sources;
+items are coloured by `status` and decorated by badges.
 
-The PR 1 model and the `GraphData` shape are deliberately near-identical, minus the layout/geometry
-fields that are presentation (position, size, anchors) and the Canvas-only query bindings
-(`queryIndex`, templates). That mapping is the one piece PR 1 must get right for PR 2 to be cheap.
+The PR 1 model and `GraphData` are deliberately near-identical, minus the geometry/presentation
+fields and Canvas-only query bindings listed above. No field exists only on the `GraphData` side,
+so the `GraphData` → `NodeSpec`/`EdgeSpec` mapping is a plain copy plus layout. That mapping is the
+one piece PR 1 must get right for PR 2 to be cheap. A numeric `value` driving thresholds is
+deliberately absent until a source needs it; it can be added later as an optional field.
 
 ### Layer 4 — PR 3: Korrel8r plugins (`perses/plugins`)
 
@@ -315,10 +332,11 @@ A `korrel8r` workspace, ported from this repository's prototype:
 - `Korrel8rGraphQuery` — a `GraphQuery` plugin whose spec is today's panel spec minus the panel
   concerns: `startQuery`, `mode: neighbors|goals`, `goals`, `depth`, `limit`, `datasource`. It
   issues the request for the dashboard time range and returns `GraphData`.
-- The Korrel8r→`GraphData` conversion, replacing `toTopologyGraph.ts`: class → `id` and `category`,
-  class name → `label` (rule 17), node count → `value` and a count badge, per-query severity
-  statuses → badges and `status` (rule 19), start/goal → `emphasis` (rule 16), node queries → `menu`
-  entries with `copyText` and host actions (rules 25–26), rule names → edge `label` (rule 27).
+- The Korrel8r→`GraphData` conversion, replacing `toTopologyGraph.ts`: class → `id`, `kind: 'icon'` and an `icon` chosen per class,
+  class name → `label` (rule 17), node count → a count badge, per-query severity
+  statuses → badges and `status` (rule 19), start/goal → a `start`/`goal` badge (rule 16), unavailable
+  classes → no menu plus a `tooltip` with the reason, node queries → `menu`
+  entries with `copyText` and host actions (rules 25–26), rule names, merged into one edge per class pair → edge `label` and `tooltip` (rule 27).
 - Every node, edge and menu entry carries its Korrel8r query (and class) in `attributes`, which is
   what the OpenShift console's resolver consumes to produce console URLs. The console-side resolver
   and its `LinkResolverProvider` wiring are the console's work, not part of these PRs.
@@ -333,23 +351,37 @@ Perses displays; the advice text survives as error messages.
 ## Sequencing and repository split
 
 An RFC describing the whole four-layer plan is posted first (a new issue, or an extension of
-perses/perses#4814) so maintainers can object cheaply; PR 1a starts in parallel rather than waiting
+perses/perses#4814) so maintainers can object cheaply; PR 1b starts in parallel rather than waiting
 on it.
 
 | PR | Repo(s) | Content | Depends on |
 |----|---------|---------|------------|
-| 1a | `perses/shared` | `LinkableItem`, `LinkResolver`, `LinkResolverProvider`, `useLinkResolver` | — |
-| 1b | `perses/plugins` | Canvas model + renderer + layered layout + link resolution + schema/SDK/docs/tests | 1a released |
+| 1b | `perses/plugins` | Canvas model + renderer + layered layout + schema/SDK/docs/tests (incl. Task 9); inert `attributes` fields, no resolver wiring | — |
 | 2 | `perses/spec`, `perses/shared`, `perses/perses` | `GraphData`, `GraphQuery`, Go kind, CUE | 1b merged (shape proven) |
 | 3 | `perses/plugins` | Canvas `GraphQuery` source; Korrel8r datasource + query plugin | 2 released |
+| 1a | `perses/shared` | `LinkableItem`, `LinkResolver`, `LinkResolverProvider`, `useLinkResolver` | — (open anytime; cross-linked from PR 3) |
+| 1c | `perses/plugins` | Canvas link resolution: `itemLinks.ts` + wiring, sanitizer/precedence tests, Task 9c fixture/link tests and docs update; e2e additions negative-only | 1a released |
+
+Link resolution (1a + 1c) is deliberately **last**: nothing submits, renders or tests differently
+without it — items simply are not clickable yet, authored `url`s keep working — so PRs 2 and 3
+(and the data-source-to-rendered-graph E2E test) do not wait on it. 1c needs 1a **released**
+(a published `@perses-dev/plugin-system` version), not just merged. The cost is reviewer optics:
+PR 3 ships `attributes` nothing consumes until 1c, so PR 3 cross-links 1a/1c and the RFC still
+discusses the resolver early even though its code lands last.
+
+Progress: implemented locally, nothing pushed or opened, RFC (`.ai/rfc/`) unposted. PR 1a is
+committed in `~/src/perses-shared` (`949f8da1`); PRs 1b/1c in `~/src/perses-plugins` — `4d41313c`
+(1b, everything but Task 9) with `7fbf06ee` (1c) stacked on top, pending the Task 10 branch
+split. Remaining: Task 9 (1b); Tasks 10, 9c, 11 (1c). PR 2 and 3 are not started.
 
 1a is deliberately small and independent: a host extension point that any panel can use, with no
 graph vocabulary in it. PR 2 is three coordinated pull requests against three repositories, in the
 order spec → shared → perses; they are one logical change and should be opened together and
 cross-linked.
 
-Work happens in clones: `~/src/perses-plugins` (PR 1, PR 3), plus fresh clones of `perses/spec`,
-`perses/shared` and `~/src/perses` (PR 2). This repository is not modified.
+Work happens in clones: `~/src/perses-shared` (PR 1a), `~/src/perses-plugins` (PRs 1b, 1c, 3),
+plus fresh clones of `perses/spec` and `~/src/perses` (PR 2; `perses/shared` changes ship via
+`~/src/perses-shared`). This repository is not modified.
 
 ## Risks
 
@@ -366,20 +398,15 @@ Work happens in clones: `~/src/perses-plugins` (PR 1, PR 3), plus fresh clones o
   dependency, the fallback is a self-contained layered layout in Canvas (more code, same model).
 - **The link resolver extension point is rejected** as "embedding is not a supported use case".
   That would leave graph items unnavigable upstream and push navigation back into a console-only
-  fork. Mitigation: 1a is tiny, panel-agnostic, and framed as an embedding API; sound it out in the
-  RFC before PR 1b depends on it.
+  fork. Mitigation: 1a is tiny, panel-agnostic, and framed as an embedding API; since 1a + 1c now
+  land last, sound it out in the RFC early (before PR 3 merges, so the `attributes` contract is
+  already defended), and if it is rejected the rebase cost is confined to 1c.
 
 ## Left to the builder
 
-- Dagre tuning (`nodesep`, `ranksep`, edge routing) and how closely to match the prototype's
-  `topologyLayout.ts` values.
-- The exact context-menu component (Perses/MUI menu primitives from `@perses-dev/components`) and
-  its keyboard accessibility, which the prototype never finished (README TODO 6).
-- The exact `LinkableItem.role` values Canvas passes, and whether `source` carries the query plugin
-  kind, the datasource name, or both.
-- Whether `tooltip` is a plain string or a small structured list; start with a string and extend
-  only if parity demands it.
-- Badge placement/sizing details, icon registry integration (`canvas/src/utils/icons.ts`) and how a
-  `category` maps to an icon.
-- Test layout and naming, per workspace conventions.
-- The shape of the Korrel8r query editor's migration (which components move verbatim).
+- Dagre tuning (`nodesep`, `ranksep`) versus the prototype's `topologyLayout.ts` values.
+- Context-menu keyboard accessibility, which the prototype never finished (README TODO 6).
+- The `LinkableItem.role` values and whether `source` carries plugin kind, datasource name, or both.
+- Whether `tooltip` stays a plain string; extend only if parity demands it.
+- Icon names the Korrel8r plugin uses per class (the mapping lives in the plugin, not Canvas).
+- Which query-editor components move verbatim, and test layout, per workspace conventions.

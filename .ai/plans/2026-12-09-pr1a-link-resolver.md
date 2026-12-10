@@ -12,6 +12,16 @@
 
 **Repo:** `github.com/perses/shared`, clone at `~/src/perses-shared` (already cloned, `--depth 1`; re-clone with full history before committing).
 
+## Status (synced with `~/src/perses-shared`)
+
+Tasks 2 and 3 are implemented in commit `949f8da1` (`LinkResolverProvider.tsx`, its test, and the
+`runtime/index.ts` export), with the JSDoc contracts written. Differences from this plan: the
+hook's resolver also catches a throwing host and reports it once per resolver (a `WeakSet` keyed on
+identity); `LinkResolverContext` is **not** exported. Task 1 is complete: the RFC is posted to the
+perses/perses #4814 design discussion
+(<https://github.com/perses/perses/discussions/4814#discussioncomment-20271404>). Remaining: the
+full repository checks, and opening the PR.
+
 ## Global Constraints
 
 - Node.js from `.nvmrc`, npm from `package.json`. Workspace commands: `npm run lint -w plugin-system`, `npm run type-check -w plugin-system`, `npm run test -w plugin-system`.
@@ -20,7 +30,7 @@
 - Commits are DCO signed: `git commit -s`.
 - Do not change package versions or dependency ranges.
 - No new Oxlint warnings; no suppressions; follow `STYLEGUIDE.md` (oxfmt, single quotes, explicit return types).
-- Exported types are public API: export only `LinkableItem`, `LinkResolver`, `LinkResolverProvider`, `useLinkResolver`, `LinkResolverContext`, nothing else.
+- Exported types are public API: export only `LinkableItem`, `LinkResolver`, `LinkResolverProvider`, `LinkResolverProviderProps`, `useLinkResolver`, nothing else.
 - `plugin-system` must not import from higher layers (`dashboards`, `explore`).
 
 ## Review Focus
@@ -29,6 +39,7 @@
 - A resolver that throws — a buggy host must not take the dashboard down; the hook's returned resolver swallows the error, logs once via `console.error`, and yields `undefined`. Covered in Task 2.
 - A host passing a new inline arrow on every render — the context value must be referentially stable per `resolveLink` identity so consumers memoizing on it do not loop. Covered in Task 2.
 - A resolver returning a dangerous scheme (`javascript:`) — resolution itself does not sanitize; the documented contract is that consumers sanitize, and the JSDoc must say so. Covered in Task 2 (doc assertion in Task 3).
+- A host whose link inputs change over time (e.g. a time-range constraint, a lazily loaded resource cache) — such state is host-only and never travels in `LinkableItem`; the host's `resolveLink` closes over it. A new `resolveLink` identity must propagate to consumers so they re-resolve, and consumers must not cache URLs on the data. Covered in Task 2 (test) and Task 3 (docs).
 - Nested providers (an embedder inside an embedder) — the innermost provider wins. Covered in Task 2.
 
 ---
@@ -42,11 +53,11 @@
 - Consumes: the design doc.
 - Produces: nothing code-level. Posted before PR 1b review begins.
 
-- [ ] **Step 1: Write the RFC**
+- [x] **Step 1: Write the RFC**
 
 Sections, in order: problem (correlation/topology graphs have no home in Perses today); the four layers (Canvas model extension, `GraphData`/`GraphQuery`, Korrel8r datasource, link resolver); why Canvas rather than a new panel; the `GraphData` shape from the design doc, verbatim; the link resolver API from Task 2, verbatim, with `RouterProvider` cited as precedent; the PR sequence table from the design doc; the two decisions needing maintainer input — a new core query data type, and an embedding extension point.
 
-- [ ] **Step 2: Post it**
+- [x] **Step 2: Post it**
 
 As a new issue on `perses/perses`, cross-linked from `perses/perses#4814`. Record the issue URL at the top of the local file.
 
@@ -84,8 +95,6 @@ export interface LinkableItem {
 
 export type LinkResolver = (item: LinkableItem) => string | undefined;
 
-export const LinkResolverContext: React.Context<LinkResolver | undefined>;
-
 export function LinkResolverProvider(props: {
   resolveLink: LinkResolver;
   children?: React.ReactNode;
@@ -105,6 +114,7 @@ it('yields undefined when no provider is mounted', ...)  // renders '' and expec
 it('yields undefined when the resolver declines', ...)   // resolver returns undefined
 it('uses the innermost provider when nested', ...)
 it('keeps the same resolver identity across re-renders with the same resolveLink', ...)
+it('gives consumers the new result when the provider re-renders with a different resolveLink', ...) // host state changed, e.g. constraint
 it('yields undefined and logs once when the resolver throws', ...) // console.error spy called once
 it('passes source, role, label and attributes through unchanged', ...) // resolver spy receives the exact item
 ```
@@ -116,7 +126,7 @@ Expected: FAIL, cannot resolve `./LinkResolverProvider`.
 
 - [ ] **Step 3: Implement the provider and hook**
 
-In `LinkResolverProvider.tsx`, with the signatures from Interfaces. The hook wraps the context value in a `useCallback`/`useMemo` keyed on the context value, so a missing provider, a declining resolver and a throwing resolver all collapse to `undefined` at one place. JSDoc on `LinkResolver` states: resolution is synchronous and pure; the returned URL is untrusted and consumers must sanitize it before use; returning `undefined` means "not a link".
+In `LinkResolverProvider.tsx`, with the signatures from Interfaces. The hook wraps the context value in a `useCallback`/`useMemo` keyed on the context value, so a missing provider, a declining resolver and a throwing resolver all collapse to `undefined` at one place. JSDoc on `LinkResolver` states: resolution is synchronous and pure; the returned URL is untrusted and consumers must sanitize it before use; returning `undefined` means "not a link". It also states the host contract (memoize `resolveLink` on everything it closes over, e.g. time constraint or resource caches; a new identity means "links may have changed") and the consumer contract (derive links from the resolver during render or memoize on its identity; never cache URLs on the data).
 
 - [ ] **Step 4: Export it**
 
@@ -136,10 +146,10 @@ git commit -s -m "feat(plugin-system): add LinkResolverProvider for host-supplie
 
 ---
 
-### Task 3: Documentation and repository checks
+### Task 3: Documentation in JSDoc and repository checks
 
 **Files:**
-- Modify: `~/src/perses-shared/plugin-system/README.md` (new "Link resolution" section)
+- Modify: `~/src/perses-shared/plugin-system/src/runtime/LinkResolverProvider.tsx` (JSDoc only). `perses/shared` has no per-package README, so the docs live in JSDoc, as for `RouterProvider`.
 
 **Interfaces:**
 - Consumes: `LinkResolverProvider`, `useLinkResolver`, `LinkableItem` from Task 2.
@@ -147,7 +157,7 @@ git commit -s -m "feat(plugin-system): add LinkResolverProvider for host-supplie
 
 - [ ] **Step 1: Document it**
 
-A "Link resolution" section in `plugin-system/README.md`: why it exists (item URLs are embedder-specific; panels must not know application URL schemes), a `LinkResolverProvider` usage example wrapping a dashboard, a panel-side `useLinkResolver()` example that sanitizes before rendering an `<a href>`, and the explicit statement that without a provider there is no navigation.
+JSDoc on `LinkResolver`, `LinkResolverProvider` and `useLinkResolver` (largely written in Task 2): why it exists (item URLs are embedder-specific; panels must not know application URL schemes), a `LinkResolverProvider` usage example wrapping a dashboard, a panel-side `useLinkResolver()` example that sanitizes before rendering an `<a href>`, the explicit statement that without a provider there is no navigation, and the host/consumer memoization contract from Task 2 with an example of a host resolver that closes over a time constraint via `useCallback`.
 
 - [ ] **Step 2: Run the full repository checks**
 
@@ -157,8 +167,8 @@ Expected: all PASS.
 - [ ] **Step 3: Commit and open the PR**
 
 ```bash
-git add plugin-system/README.md
-git commit -s -m "docs(plugin-system): document link resolution"
+git add plugin-system/src/runtime/LinkResolverProvider.tsx
+git commit -s -m "docs(plugin-system): document link resolution contracts"
 ```
 
 PR description: the embedding problem, `RouterProvider` as precedent, the "no resolver, no navigation" rule, and a link to the RFC issue from Task 1. State that `perses/plugins` Canvas is the first consumer.
