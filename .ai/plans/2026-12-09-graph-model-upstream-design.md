@@ -1,9 +1,11 @@
 # Design: generic graph model, panel, query type, and Korrel8r datasource (upstream)
 
 Date: 2026-12-09
-Status: in progress. Implemented locally and unpushed: PR 1a and PR 1b/1c
-(`4d41313c`/`7fbf06ee`); remaining: Task 9 (1b), Tasks 10/9c/11 (1c). PRs 2–3 not
-started; RFC drafted, not yet posted
+Status: in progress. **PR 1a is open: perses/shared#497** (link resolver,
+<https://github.com/perses/shared/pull/497>). Implemented locally: PR 1b (`perses/graph-model-0`
+@ `4985dde9`) and PR 1c (`perses/link-resolver-1` @ `7e672612`, needs rebase onto 1b's tip);
+remaining: Task 9 (1b), Tasks 10/9c/11 (1c). An extra small icons PR (`perses/new-icons-0` @
+`9801540b`) is split out and ready. PRs 2–3 not started; RFC posted to perses/perses #4814
 
 ## Intent
 
