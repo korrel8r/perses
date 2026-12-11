@@ -23,6 +23,11 @@ step of 9c is deferred: 1b never created the e2e canvas dashboard or `canvas-gra
 Remaining: **Task 11** (checks, PR), blocked on a published `@perses-dev/plugin-system` release
 containing 1a, and on PRs 1b, 2 and 3 landing first.
 
+**Rebase note (2026-12-11):** 1b's tip is now `0cced99e` (amended: CUE re-formatted with cue
+v0.17.1, the CI-pinned version) and is open as perses/plugins#1004; the icons split is open as
+perses/plugins#1005. This branch still sits on the stale duplicate `98f87986` and must be rebased
+onto `0cced99e` before Task 11.
+
 ## Global Constraints
 
 - Same toolchain, checks and DCO rules as PR 1b (see `.ai/plans/2026-12-09-pr1b-canvas-graph-model.md`, "Global Constraints"). All apply verbatim.

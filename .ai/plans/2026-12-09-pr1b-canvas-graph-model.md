@@ -14,9 +14,15 @@
 
 ## Status and scope changes (synced with `~/src/perses-plugins`, 2026-12)
 
-Implemented on the branch so far: commit `4d41313c` (model, schema, SDK, decorations, tooltips,
+Implemented on the branch so far: commit `0cced99e` (model, schema, SDK, decorations, tooltips,
 context menu, edge labels, layered layout, layout settings, toolbar toggle, docs). Commit `7fbf06ee`
-(link resolution) is rehomed as PR 1c and split out by its Task 10. **Remaining in 1b: Task 9.**
+(link resolution) is rehomed as PR 1c and split out by its Task 10. **Task 9 is complete**: the
+Playwright e2e step is deferred by decision (see the 1c plan); docs landed with the commit; full
+repository checks pass (npm lint/format:check/type-check/test/build, `make lint-plugins
+test-schemas-plugins golangci-lint checkformat-cue checklicense checkdocs`); **the PR is open:
+perses/plugins#1004** (<https://github.com/perses/plugins/pull/1004>). Note: `0cced99e` is the
+amended `4985dde9` — the canvas CUE schema was re-formatted with cue v0.17.1 (the CI-pinned
+version; v0.18.0 changed alignment rules) and force-pushed.
 
 The implementation is simpler than this plan first described. The plan below reflects the code:
 
@@ -101,12 +107,12 @@ Expected: PASS.
 
 In `docs/canvas/model.md`: the new node and edge fields with a worked example, the layout section (force vs layered, when to pick which), and a "Links" section stating that `attributes` are opaque data carried for the embedding application and that a link-resolver extension point (follow-up PRs to `perses/shared` and Canvas) will turn them into real links; until then, only authored `url`s navigate. Update `docs/canvas/README.md` and `canvas/README.md` intros to mention data-driven graphs with decorations and menus.
 
-- [ ] **Step 5: Run every repository check**
+- [x] **Step 5: Run every repository check** (pass; note: local cue must be v0.17.1 — v0.18.0 rejects old-style alias syntax and reformats differently; `canvas/.harness/` is untracked local scaffolding that trips `checklicense` — check in a clean worktree)
 
 Run: `npm run lint && npm run format:check && npm run type-check && npm run test && make lint-plugins && make test-schemas-plugins && make golangci-lint && make checkformat-cue && make checklicense && make checkdocs`
 Expected: all PASS.
 
-- [ ] **Step 6: Commit and open the PR**
+- [x] **Step 6: Commit and open the PR** (perses/plugins#1004)
 
 ```bash
 git add canvas docs e2e
