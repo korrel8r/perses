@@ -290,6 +290,7 @@ assertions are 1c's (Task 9c).
 interface GraphData {
   nodes: GraphDataNode[];
   edges: GraphDataEdge[];
+  metadata?: GraphMetadata;   // extends BaseMetadata, open index signature (as JsonMetadata)
 }
 
 interface GraphDataNode {
@@ -317,9 +318,9 @@ interface GraphDataEdge {
 (`position`, `width`/`height`, label placement, `url`, `background*`, `color*`,
 `sizeMode`, anchors, `freeEndpoint`, stroke/thickness, `queryIndex` and label templates). `icon` is
 kept so a source can choose its own icon per node (Korrel8r maps each class to one); there is
-no separate `category` field. `layout` is panel config, not
-data. Neither nodes nor edges carry a `value`; edges also carry no `status` or `bidirectional` until a source needs them. `Badge`,
-`MenuItem` and `Status` move to `perses/spec` with the data type and Canvas imports them.
+no separate `category` field. `layout` is panel config, not data. Neither nodes nor edges
+carry a `value`; edges also carry no `status` or `bidirectional` until a source needs them.
+`Badge`, `MenuItem` and `Status` move to `perses/spec` with the data type and Canvas imports them.
 
 plus `QueryType.GraphQuery: GraphData` and `isValidQueryPluginType`.
 

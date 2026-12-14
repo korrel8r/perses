@@ -22,7 +22,7 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 
 - **No fabricated ids (decided 2026-12-11).** `MenuItem` has no `id`; `GraphDataEdge.id` is optional; only `GraphDataNode.id` is required (edges refer to it). Also removed `LinkableItem.id` from shared#497.
 - **`Status`, not `ItemStatus`** in spec ("Item" adds nothing). Canvas keeps `ItemStatus` until PR 3 switches it to the spec types.
-- **`kind` dropped from `GraphDataNode`** (decided 2026-12-11; Canvas derives the node shape from `icon`). **`GraphMetadata` keeps the open index signature** copied from `JsonMetadata` (decided).
+- **`kind` dropped from `GraphDataNode`** (decided 2026-12-11; Canvas derives the node shape from `icon`). **`GraphMetadata` extends `BaseMetadata` with an open index signature**, and `GraphData.metadata?: GraphMetadata` (as implemented 2026-12-11; follows the `JsonMetadata` precedent).
 
 - **`Badge`, `Menu`, `MenuItem`, `Status` move to spec** (design doc). Today Canvas defines them locally (PR 1b, perses/plugins#1004: `canvas/src/model.ts`). Spec's copies must be field-identical so Canvas can later import them. Do **not** change PR 1b while it is in review; switching Canvas to the spec types happens in PR 3.
 - **Shape drift check:** the posted RFC comment (discussion 4814, comment 20271404) still shows the *earlier* `GraphData` (`category`, `value`, `emphasis`, `disabled`, `bidirectional`, edge `status`). The design doc and PR 1b dropped those. Align the comment with the design doc (see Task 6) before PR 2 is opened, so reviewers see one shape.
@@ -39,21 +39,21 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 
 ## Tasks
 
-### Task 1: Prepare clones (spec side DONE 2026-12-11)
+### Task 1: Prepare clones (spec side DONE 2026-12-11; shared branch still to create)
 - [x] `~/src/perses-spec` cloned from perses/spec (`origin` is upstream directly; **no fork remote yet** — run `gh repo fork perses/spec --remote=false` and add it as `alanconway` when ready to push, Task 4).
 - [x] Findings: only `ts/.../query-type/{index,query,json-data}.ts`, `go/plugin/plugin.go` and generated `cue/plugin/plugin_go_gen.cue` mention query kinds — no Zod schema, no Java, no other test lists them (same 5 files as spec#70). Release is a separate maintainer step (`RELEASE.md`: version bump in `ts/package.json` + `java/pom.xml`), not part of our PR.
 - [x] Toolchain: spec CI pins **cue v0.18.0** (language version v0.18.0), unlike perses/plugins (v0.17.1). Installed side by side: `export PATH=$HOME/.local/cue-0.18/bin:$PATH GOTOOLCHAIN=auto` for spec work; do not put it on PATH for perses-plugins. TS: `export PATH=$HOME/.local/node24/bin:$PATH`, run from `ts/`.
 - [x] Baseline on `main` (c6f3161): `make checkformat go-test cue-eval cue-test` pass; `make cue-gen` yields zero diff; `npm ci && npm run lint|type-check|test` pass (lint: 1 existing warning in `src/schema/panel.test.ts`). Full gate for Task 2: the above plus `make checkunused checkstyle` and `npm run format:check build`.
 - [ ] `~/src/perses-shared`: new branch off `main` (not off `perses/link-resolver-0`, so PR 1a stays independent), e.g. `perses/graph-query-0`.
 
-### Task 2: perses/spec — GraphData type and kind
+### Task 2: perses/spec — GraphData type and kind — **DONE 2026-12-11** (branch `perses/graph-query-0`, commit `4f97632`)
 **Files:** `ts/src/dashboard/query-type/graph-data.ts` (new), `.../index.ts`, `.../query.ts`, `go/plugin/plugin.go`, `cue/plugin/plugin_go_gen.cue` (generated).
-- [ ] Define in `graph-data.ts` (shape from the design doc; copy `Status`/`Badge`/`MenuItem` field-for-field from `canvas/src/model.ts` in perses/plugins#1004):
+- [x] Define in `graph-data.ts` (shape from the design doc; copy `Status`/`Badge`/`MenuItem` field-for-field from `canvas/src/model.ts` in perses/plugins#1004):
   `Status = 'ok' | 'info' | 'warning' | 'error'`; `Badge` (`text`, `status?`); `Menu` (`title?`, `items`); `MenuItem` (`label`, `badges?`, `url?`, `attributes?`); `GraphDataNode` (`id`, `label?`, `icon?`, `status?`, `badges?`, `tooltip?`, `menu?: Menu`, `attributes?`); `GraphDataEdge` (`id?`, `source`, `target`, `label?`, `tooltip?`, `attributes?`); `GraphData { nodes; edges; metadata? }` — decide on `metadata?: BaseMetadata` (other query data types carry it; see `base-metadata.ts`) and mirror what `TimeSeriesData`/`LogData` do.
-- [ ] Export from `index.ts`; add `GraphQuery: GraphData` to `QueryType` and `'GraphQuery'` to the `isValidQueryPluginType` list in `query.ts`.
-- [ ] Go: `KindGraphQuery Kind = "GraphQuery"`, `KindMap`, `Kind.IsQuery()`; regenerate CUE.
-- [ ] Tests: whatever spec has for `isValidQueryPluginType`/`Kind` (add cases; check existing test layout, JsonQuery added none).
-- Verify: spec's full check target (TS build/lint/test, Go test, CUE up to date).
+- [x] Export from `index.ts`; add `GraphQuery: GraphData` to `QueryType` and `'GraphQuery'` to the `isValidQueryPluginType` list in `query.ts`.
+- [x] Go: `KindGraphQuery Kind = "GraphQuery"`, `KindMap`, `Kind.IsQuery()`; regenerate CUE.
+- [x] Tests: JsonQuery added none, so neither does GraphQuery (verified against the spec test layout).
+- [ ] Verify: spec's full check target (TS build/lint/test, Go test, CUE up to date) on the branch before pushing.
 - Commit `-s`; open PR `[FEATURE] Add GraphData query type`.
 
 ### Task 3: perses/shared — GraphQueryPlugin and runtime
@@ -73,8 +73,8 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 ### Task 5: Update master design and spec
 - [ ] Mark PR 2 progress in the design doc status block; keep README TODO 5 / `graph-panel.md` Planned Changes row in sync.
 
-### Task 6: Fix the stale shape in the discussion comment
-- [ ] Update discussion comment 20271404 so its `GraphData` interfaces match the design doc (drop `category`, `value`, `emphasis`, `disabled*`, `bidirectional`, edge `status`; add node `kind`, edge `tooltip`); this also makes the dropped fields' removal visible to the maintainer who endorsed the earlier decoration list. Do this **before** Task 4.
+### Task 6: Fix the stale shape in the discussion comment — **DONE** (comment 20271404 was edited before this plan was last checked; its `GraphData` snippet and edit note now match the implemented shape, including `metadata?: BaseMetadata`, dropped fields, edge `tooltip`, and no ids)
+- [x] Update discussion comment 20271404 so its `GraphData` interfaces match the design doc (drop `category`, `value`, `emphasis`, `disabled*`, `bidirectional`, edge `status`; add node `kind`, edge `tooltip`); this also makes the dropped fields' removal visible to the maintainer who endorsed the earlier decoration list. Do this **before** Task 4.
 
 ## Review focus
 - `GraphData` field-for-field agreement with Canvas's `NodeSpec`/`EdgeSpec` (so PR 3's mapping is a plain copy).
