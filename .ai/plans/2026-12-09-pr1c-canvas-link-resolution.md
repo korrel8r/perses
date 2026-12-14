@@ -26,11 +26,21 @@ containing 1a, and on PRs 1b, 2 and 3 landing first.
 **Rebase note (2026-12-11):** 1b's tip is now `0cced99e` (amended: CUE re-formatted with cue
 v0.17.1, the CI-pinned version) and is open as perses/plugins#1004; the icons split is open as
 perses/plugins#1005. This branch still sits on the stale duplicate `98f87986` and must be rebased
-onto `0cced99e` before Task 11.
+onto `57d516df` before Task 11.
 
 ## Global Constraints
 
-- Same toolchain, checks and DCO rules as PR 1b (see `.ai/plans/2026-12-09-pr1b-canvas-graph-model.md`, "Global Constraints"). All apply verbatim.
+Toolchain and repo rules (inherited from the retired 1b/1a plans, which lived in this directory until 2026-12-11):
+
+- Node.js from `.nvmrc`. Workspace commands: `npm run lint -w canvas`, `npm run type-check -w canvas`, `npm run test -w canvas`.
+- Before completion: `npm run lint`, `npm run format:check`, `npm run type-check`, `npm run test`, plus `make lint-plugins`, `make test-schemas-plugins`, `make golangci-lint`, `make checkformat-cue`, `make checklicense`, `make checkdocs`.
+- Commits are DCO signed (`git commit -s`); Apache license header on every new source file; no version bumps; no new Oxlint warnings or suppressions; `STYLEGUIDE.md` formatting (oxfmt, single quotes, 120 columns, explicit return types).
+- Local cue must be v0.17.1 (CI-pinned) for `checkformat-cue`; `canvas/.harness/` is untracked local scaffolding that trips `checklicense` — check in a clean worktree.
+- Determinism: layouts must produce identical positions for the same topology regardless of input ordering.
+- No source-specific vocabulary (class, domain, rule, goal, neighbour, correlation) in any identifier, comment, schema field or doc sentence.
+
+PR 1c specific:
+
 - No new spec fields: the `attributes` fields shipped inert in 1b; this PR adds behaviour only.
 - Link precedence: a resolver URL wins; the item's authored `url` is used only when the resolver returns nothing.
 - Host-returned URLs are always passed through `sanitizeUrl` and interpolated with
@@ -41,6 +51,10 @@ onto `0cced99e` before Task 11.
 - e2e (Playwright) has no host: only negative assertions there.
 
 ## Remaining work
+
+> **No-ids change (2026-12-11):** `LinkableItem.id` was removed from PR 1a (perses/shared#497). Stop passing `id` in `itemLinks.ts` (`LinkableSource.id` goes too), drop `id` assertions in the tests, `MenuItem.id` is already gone from 1b (`57d516df`; entries are keyed by index), so rebase onto it and drop any `id` use in this branch.
+
+> **Rebase warning (2026-12-11):** 1b's final model (`0cced99e`) replaced `MenuItem.copyText` with `url` and made `menu` a `Menu { title?, items }`. The 1c branch still uses `copyText` (schema, Go SDK, `ItemMenu`, fixtures); the rebase must drop that and reconcile the tests below ("`copyText` menu items…", "no `copyText`") with `url`-bearing items.
 
 ### Task 10: Split the commit out of the 1b branch
 
@@ -72,11 +86,11 @@ Extend the Task 9 fixture in `CanvasPanel.graph.test.tsx` with `attributes` on r
 
 - [ ] **Step 2: Add the positive vitest suite**
 
-Wrap the panel in the real `LinkResolverProvider` with a stub resolver, e.g. `(item) => 'https://example.com/' + item.id`. Assert:
-- a resolved node/menu item renders as `<a href="https://example.com/<id>">`; edges never render as links in this PR;
+Wrap the panel in the real `LinkResolverProvider` with a stub resolver, e.g. `(item) => 'https://example.com/' + item.label`. Assert:
+- a resolved node/menu item renders as `<a href="https://example.com/<label>">`; edges never render as links in this PR;
 - a resolver URL wins over the item's authored `url`;
 - `copyText` menu items that also resolve render as links (both affordances at once);
-- the resolver receives the expected `LinkableItem` (`source`, `role`, `id`, `attributes` carried through);
+- the resolver receives the expected `LinkableItem` (`source`, `role`, `label`, `attributes` carried through);
 - a resolver returning `undefined` falls back to authored `url`, else renders inertly.
 Keep the existing `7fbf06ee` sanitizer cases (a resolver returning `javascript:`/`data:` URLs must not navigate).
 

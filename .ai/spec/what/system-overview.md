@@ -49,4 +49,4 @@
 |---------------|----------------------------------------------------------------------------------------------------------|
 | README TODO 1 | Automated end-to-end tests for Perses HTTP proxy and panel (allowlist, auth, CSP/CORS).                  |
 | README TODO 3 | Align graph types/validation with the full Korrel8r API schema (node results, rule queries, truncation). |
-| README TODO 9 | Open the upstream pull request to `perses/plugins` (plan: `.ai/plans/2026-upstream-alignment.md`).       |
+| README TODO 9 | Contribute the plugin graph machinery upstream (design discussion perses/perses#4814; master plan: `.ai/plans/2026-12-09-graph-model-upstream-design.md`).        |

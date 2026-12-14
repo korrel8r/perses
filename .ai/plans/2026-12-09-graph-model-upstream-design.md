@@ -1,11 +1,28 @@
 # Design: generic graph model, panel, query type, and Korrel8r datasource (upstream)
 
 Date: 2026-12-09
-Status: in progress. **PR 1a open: perses/shared#497**; **PR 1b open: perses/plugins#1004**
-(`perses/graph-model-0` @ `0cced99e`); **icons PR open: perses/plugins#1005** (`perses/new-icons-0` @
-`9801540b`). PR 1c implemented locally (`perses/link-resolver-1` @ `7e672612`) but sits on a stale
-duplicate of the graph-model commit — needs rebasing onto `0cced99e` (Task 10 redo); remaining:
-Tasks 9c/11 (1c). PRs 2–3 not started; RFC posted to perses/perses #4814
+Status: in progress. **PR 1a open: perses/shared#497** (branch `alanconway:perses/link-resolver-0`
+@ `a2646d1e`, `LinkableItem.id` removed 2026-12-11; implemented, checked, awaiting review/merge/release). **PR 1b open:
+perses/plugins#1004** (`perses/graph-model-0` @ `57d516df`; `MenuItem.id` removed 2026-12-11; earlier
+`0cced99e`); **icons PR open: perses/plugins#1005**. PR 1b work is complete
+(model, schema, SDK, decorations, tooltips, menu, edge labels, layered layout, docs, checks;
+Playwright e2e deferred by decision — 1b never created the e2e canvas dashboard; details retired
+with `2026-12-09-pr1b-canvas-graph-model.md`). PR 1c is implemented
+(`~/src/perses-plugins` branch `feat/canvas-link-resolver` @ `9611689a`, `d084e805`) — remaining
+work is in `.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`: rebase off the stale duplicate
+`98f87986` onto `57d516df`, then Task 11 (full checks, open PR), blocked on a released PR 1a.
+PR 2 plan: `.ai/plans/2026-12-11-pr2-graph-query.md` (not started). PR 3 not started; RFC posted to perses/perses #4814.
+
+Maintainer feedback (adrianSepiol, [comment 20315631](https://github.com/perses/perses/discussions/4814#discussioncomment-20315631)):
+PR 2 needs **perses/spec + perses/shared only** — no perses/perses backend changes, since the
+server consumes the Kind enum from the spec (perses/perses#4326) and validates queries
+generically. The JsonQuery work is the end-to-end template: [perses/spec#70](https://github.com/perses/spec/pull/70),
+[perses/shared#249](https://github.com/perses/shared/pull/249), [perses/plugins#770](https://github.com/perses/plugins/pull/770).
+
+This design **supersedes** `.ai/plans/2026-upstream-alignment.md` (retired 2026-12-11): its
+Tasks 1–9 are done and merged to `main`; Tasks 10–11 (dry-run the prototype panel as an upstream
+PR) are closed because this repository now stays the prototype of record — the upstream
+contribution is the PR sequence below, not a monolithic panel PR.
 
 ## Intent
 
@@ -78,15 +95,16 @@ Things that would make this a failure even if it shipped:
 
 ## Constraints
 
-- **Four upstream repositories are involved**, not two:
+- **No fabricated ids.** An identifier appears in the model only where it is naturally present or structurally required (node `id`, because edges refer to nodes). `LinkableItem` and `MenuItem` have no `id`; `GraphDataEdge.id` is optional. Anything a host needs to recognise an item goes in `attributes`. (Decision 2026-12-11; `LinkableItem.id` removed from perses/shared#497, `MenuItem.id` removed from the spec type and to be removed from Canvas.)
+
+- **Three upstream repositories are involved**:
   - `github.com/perses/spec` — `@perses-dev/spec`: `QueryType` map, data contracts
     (`TimeSeriesData`, `LogData`, `JsonData`, …), `isValidQueryPluginType`.
   - `github.com/perses/shared` — `@perses-dev/plugin-system`: `SupportedPlugins`, per-kind query
     plugin models, and `DataQueriesProvider`, which dispatches on hardcoded kinds
     (`definition.kind === 'TimeSeriesQuery'` …).
-  - `github.com/perses/perses` — Go `plugin.Kind` enum (`KindTimeSeriesQuery`, …), `Kind.IsQuery()`
-    and generated CUE. The server rejects an unknown plugin kind without this.
   - `github.com/perses/plugins` — the `canvas` and `korrel8r` plugin workspaces.
+  (`github.com/perses/perses` is no longer involved: it consumes the Kind enum from spec, perses/perses#4326.)
 - Conventions: `perses/plugins` `AGENTS.md` and `STYLEGUIDE.md`; a plugin change must land across
   runtime, editor, CUE schema, Go SDK, docs and tests together; Apache headers; no new lint
   warnings; no version bumps.
@@ -172,7 +190,6 @@ interface LinkableItem {
   source?: { pluginKind?: string; datasourceName?: string };
   /** Item role within the panel: 'node' | 'edge' | 'menu-item' | panel-defined. */
   role?: string;
-  id: string;
   label?: string;
   /** Source-specific payload carried through from the data (e.g. a Korrel8r query string). */
   attributes?: Record<string, unknown>;
@@ -193,27 +210,26 @@ needs them, PR 3 populates them, and 1c later hands them to the resolver.
 Node decorations, menus and layout (as implemented in `~/src/perses-plugins/canvas/src/model.ts`):
 
 ```ts
-type ItemStatus = 'ok' | 'info' | 'warning' | 'error';
+type Status = 'ok' | 'info' | 'warning' | 'error';
 
 interface Badge {
   text: string;            // e.g. "17" or "3/17"
-  status?: ItemStatus;     // colour; default neutral. Order in the array is the display order.
+  status?: Status;     // colour; default neutral. Order in the array is the display order.
 }
 
 interface NodeSpec {
   // ...existing fields
   badges?: Badge[];
-  status?: ItemStatus;     // severity reported by the data; non-ok adds a glyph on the node
+  status?: Status;     // severity reported by the data; non-ok adds a glyph on the node
   tooltip?: string;        // plain text
-  menu?: MenuItem[];
+  menu?: Menu;             // { title?: string; items: MenuItem[] }
   attributes?: Record<string, unknown>;   // never rendered; handed to the link resolver
 }
 
 interface MenuItem {
-  id: string;
   label: string;
   badges?: Badge[];
-  copyText?: string;       // canvas handles clipboard, with success/failure feedback
+  url?: string;            // opened in a new tab; variables interpolated
   attributes?: Record<string, unknown>;   // passed to the link resolver
 }
 
@@ -252,8 +268,9 @@ Interaction (full end state, after 1c; until then, items fall back to authored `
 - A node is a link when the resolver returns a URL (1c), else when its authored `url` is set. Otherwise
   left click opens `menu` if non-empty, else does nothing. Right click always opens `menu`. Edges
   follow the same link rules.
-- Menu items are links when resolved; `copyText` items copy with success/failure feedback; items
-  with neither render disabled.
+- Menu items are links when resolved; items with an authored `url` link
+  to it; items with neither render disabled. (Menu entries with `copyText` existed in earlier
+  drafts; 1b's final model replaced them with `url`.)
 - No callback/event dispatch: `ItemAction`/`executeAction` is authored configuration, not
   data-supplied menu entries, and stays out of scope.
 
@@ -278,12 +295,11 @@ interface GraphData {
 interface GraphDataNode {
   id: string;
   label?: string;
-  kind?: 'rectangle' | 'icon' | 'text';   // node shape, as in Canvas; default per Canvas
   icon?: string;            // Canvas icon-registry name; the source maps its own classes to icons
-  status?: ItemStatus;
+  status?: Status;
   badges?: Badge[];
   tooltip?: string;
-  menu?: MenuItem[];
+  menu?: Menu;
   attributes?: Record<string, unknown>;   // not rendered; passed to the link resolver
 }
 
@@ -299,19 +315,16 @@ interface GraphDataEdge {
 
 `GraphData` is the logical model: the Canvas model minus everything positional or presentational
 (`position`, `width`/`height`, label placement, `url`, `background*`, `color*`,
-`sizeMode`, anchors, `freeEndpoint`, stroke/thickness, `queryIndex` and label templates). `kind` and `icon` are
+`sizeMode`, anchors, `freeEndpoint`, stroke/thickness, `queryIndex` and label templates). `icon` is
 kept so a source can choose its own icon per node (Korrel8r maps each class to one); there is
 no separate `category` field. `layout` is panel config, not
 data. Neither nodes nor edges carry a `value`; edges also carry no `status` or `bidirectional` until a source needs them. `Badge`,
-`MenuItem` and `ItemStatus` move to `perses/spec` with the data type and Canvas imports them.
+`MenuItem` and `Status` move to `perses/spec` with the data type and Canvas imports them.
 
 plus `QueryType.GraphQuery: GraphData` and `isValidQueryPluginType`.
 
 `perses/shared`: `GraphQueryPlugin` model + `SupportedPlugins.GraphQuery`, the `GraphQuery` branch
 in `DataQueriesProvider`, and `useDataQueries('GraphQuery')`.
-
-`perses/perses`: `KindGraphQuery` in `pkg/model/api/v1/plugin`, included in `Kind.IsQuery()`, with
-regenerated CUE.
 
 Then back in `perses/plugins`: Canvas declares
 `supportedQueryTypes: ['TimeSeriesQuery', 'GraphQuery']` and gains a third graph source alongside
@@ -359,7 +372,7 @@ on it.
 | PR | Repo(s) | Content | Depends on |
 |----|---------|---------|------------|
 | 1b | `perses/plugins` | Canvas model + renderer + layered layout + schema/SDK/docs/tests (incl. Task 9); inert `attributes` fields, no resolver wiring | — |
-| 2 | `perses/spec`, `perses/shared`, `perses/perses` | `GraphData`, `GraphQuery`, Go kind, CUE | 1b merged (shape proven) |
+| 2 | `perses/spec`, `perses/shared` | `GraphData`, `GraphQuery`, `GraphQueryPlugin`, `DataQueriesProvider` branch (JsonQuery-style); no backend changes — perses/perses consumes the kind from spec (perses/perses#4326) | 1b merged (shape proven); template: spec#70 + shared#249 |
 | 3 | `perses/plugins` | Canvas `GraphQuery` source; Korrel8r datasource + query plugin | 2 released |
 | 1a | `perses/shared` | `LinkableItem`, `LinkResolver`, `LinkResolverProvider`, `useLinkResolver` | — (open anytime; cross-linked from PR 3) |
 | 1c | `perses/plugins` | Canvas link resolution: `itemLinks.ts` + wiring, sanitizer/precedence tests, Task 9c fixture/link tests and docs update; e2e additions negative-only | 1a released |
@@ -371,19 +384,20 @@ without it — items simply are not clickable yet, authored `url`s keep working 
 PR 3 ships `attributes` nothing consumes until 1c, so PR 3 cross-links 1a/1c and the RFC still
 discusses the resolver early even though its code lands last.
 
-Progress: implemented locally, nothing pushed or opened, RFC (`.ai/rfc/`) unposted. PR 1a is
-committed in `~/src/perses-shared` (`949f8da1`); PRs 1b/1c in `~/src/perses-plugins` — `4d41313c`
-(1b, everything but Task 9) with `7fbf06ee` (1c) stacked on top, pending the Task 10 branch
-split. Remaining: Task 9 (1b); Tasks 10, 9c, 11 (1c). PR 2 and 3 are not started.
+Progress (2026-12-11): RFC posted (discussion 4814, [comment 20271404](https://github.com/perses/perses/discussions/4814#discussioncomment-20271404),
+updated per maintainer feedback). PR 1a is open (perses/shared#497). PRs 1b/1b-icons/1c are
+implemented in `~/src/perses-plugins`; 1b (perses/plugins#1004) and the icons split
+(perses/plugins#1005) are open; 1c needs a rebase and Task 11
+(`.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`). PR 2 and PR 3 are not started.
 
 1a is deliberately small and independent: a host extension point that any panel can use, with no
-graph vocabulary in it. PR 2 is three coordinated pull requests against three repositories, in the
-order spec → shared → perses; they are one logical change and should be opened together and
-cross-linked.
+graph vocabulary in it. PR 2 is two coordinated pull requests (spec → shared) modelled on the
+JsonQuery pair (perses/spec#70, perses/shared#249); they are one logical change and should be
+opened together and cross-linked. `perses/perses` needs nothing (omnibus note: it consumes the
+Kind enum from spec since perses/perses#4326).
 
-Work happens in clones: `~/src/perses-shared` (PR 1a), `~/src/perses-plugins` (PRs 1b, 1c, 3),
-plus fresh clones of `perses/spec` and `~/src/perses` (PR 2; `perses/shared` changes ship via
-`~/src/perses-shared`). This repository is not modified.
+Work happens in clones: `~/src/perses-shared` (PRs 1a, 2-shared), `~/src/perses-plugins` (PRs 1b,
+1c, 3), plus a clone of `perses/spec` (PR 2). This repository is not modified.
 
 ## Risks
 

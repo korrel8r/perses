@@ -80,7 +80,7 @@ The `Korrel8rGraphPanel` plugin requests a Korrel8r neighbors or goals graph fro
 | Ticket        | Summary                                                                                                         |
 |---------------|-----------------------------------------------------------------------------------------------------------------|
 | README TODO 4 | Replace datasource-name text field with Perses's datasource picker.                                             |
-| README TODO 5 | Use Perses's native query editor if it gains a graph query type.                                                |
+| README TODO 5 | Use Perses's native query editor if it gains a graph query type. Upstream plan (discussion 4814, comment 20271404, updated per adrianSepiol's feedback 20315631): add generic `GraphData`/`GraphQuery` to perses/spec + perses/shared (no backend changes, perses/perses#4326) following the JsonQuery precedent: perses/spec#70, perses/shared#249, perses/plugins#770. Korrel8r then ships a GraphQuery plugin converting the REST graph to GraphData. |
 | README TODO 6 | Keyboard-accessible node/edge actions; presentation of unavailable nodes; layout for large/cyclic/dense graphs. |
 | README TODO 7 | Connect callbacks to navigation in the embedding application.                                                   |
 | README TODO 8 | Theme contrast, typography, badges, icon mapping and attribution review.                                        |
