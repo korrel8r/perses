@@ -1,17 +1,23 @@
 # Design: generic graph model, panel, query type, and Korrel8r datasource (upstream)
 
 Date: 2026-12-09
-Status: in progress. **PR 1a open: perses/shared#497** (branch `alanconway:perses/link-resolver-0`
-@ `a2646d1e`, `LinkableItem.id` removed 2026-12-11; implemented, checked, awaiting review/merge/release). **PR 1b open:
-perses/plugins#1004** (`perses/graph-model-0` @ `57d516df`; `MenuItem.id` removed 2026-12-11; earlier
-`0cced99e`); **icons PR open: perses/plugins#1005**. PR 1b work is complete
+Status: in progress (last synced 2026-12-14). **PR 1a open: perses/shared#497**
+(branch `alanconway:perses/link-resolver-0` @ `a2646d1e`; checks passing, 1 approval, awaiting
+merge/release). **PR 1b open: perses/plugins#1004** (branch `perses/graph-model-0` @ `e0f64704`,
+squashed to a single commit 2026-12-14; checks passing, review required; `LinkableItem.id` removed
+2026-12-11); **icons PR perses/plugins#1005 MERGED** 2026-12-11. PR 1b work is complete
 (model, schema, SDK, decorations, tooltips, menu, edge labels, layered layout, docs, checks;
 Playwright e2e deferred by decision — 1b never created the e2e canvas dashboard; details retired
 with `2026-12-09-pr1b-canvas-graph-model.md`). PR 1c is implemented
-(`~/src/perses-plugins` branch `feat/canvas-link-resolver` @ `9611689a`, `d084e805`) — remaining
+(`~/src/perses-plugins` branch `perses/link-resolver-1` @ `7e672612`) — remaining
 work is in `.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`: rebase off the stale duplicate
-`98f87986` onto `57d516df`, then Task 11 (full checks, open PR), blocked on a released PR 1a.
-PR 2 plan: `.ai/plans/2026-12-11-pr2-graph-query.md` (not started). PR 3 not started; RFC posted to perses/perses #4814.
+`98f87986` onto `e0f64704`, then Task 11 (full checks, open PR), blocked on a released PR 1a and on
+PRs 1b, 2, 3 landing first. PR 2 spec side is implemented
+(`~/src/perses-spec` branch `perses/graph-query-0` @ `765487d`, rebased on `main`@`2054e4f`;
+not yet pushed/PR'd; full gate verified 2026-12-14); shared side is implemented
+(`~/src/perses-shared` branch `perses/graph-query-0` @ `0d8ee5ec`, verified, not pushed; spec version
+bump pending a spec release) — plan:
+`.ai/plans/2026-12-11-pr2-graph-query.md`. PR 3 not started; RFC posted to perses/perses #4814.
 
 Maintainer feedback (adrianSepiol, [comment 20315631](https://github.com/perses/perses/discussions/4814#discussioncomment-20315631)):
 PR 2 needs **perses/spec + perses/shared only** — no perses/perses backend changes, since the
@@ -301,6 +307,7 @@ interface GraphDataNode {
   badges?: Badge[];
   tooltip?: string;
   menu?: Menu;
+  url?: string;             // link opened on click when the host resolver does not provide one
   attributes?: Record<string, unknown>;   // not rendered; passed to the link resolver
 }
 
@@ -314,13 +321,18 @@ interface GraphDataEdge {
 }
 ```
 
-`GraphData` is the logical model: the Canvas model minus everything positional or presentational
-(`position`, `width`/`height`, label placement, `url`, `background*`, `color*`,
-`sizeMode`, anchors, `freeEndpoint`, stroke/thickness, `queryIndex` and label templates). `icon` is
+`GraphData` is the logical model: the Canvas model minus everything positional or purely
+presentational (`position`, `width`/`height`, label placement, `background*`,
+`color*`, `sizeMode`, anchors, `freeEndpoint`, stroke/thickness, `queryIndex` and label templates).
+Nodes keep `url` (as menu items do) so a source that can compute a link at graph construction
+time — one that needs no host context — can ship it directly; `attributes` + the link resolver
+(PR 1a/1c) remain the path for URLs that need embedding context. Canvas's existing precedence
+applies: a resolver URL wins over the data-supplied `url`, and both are sanitized. `icon` is
 kept so a source can choose its own icon per node (Korrel8r maps each class to one); there is
 no separate `category` field. `layout` is panel config, not data. Neither nodes nor edges
-carry a `value`; edges also carry no `status` or `bidirectional` until a source needs them.
-`Badge`, `MenuItem` and `Status` move to `perses/spec` with the data type and Canvas imports them.
+carry a `value`; edges also carry no `url`, `status` or `bidirectional` until a source needs
+them (edge linking was descoped in 1c). `Badge`, `MenuItem` and `Status` move to `perses/spec`
+with the data type and Canvas imports them.
 
 plus `QueryType.GraphQuery: GraphData` and `isValidQueryPluginType`.
 
@@ -374,7 +386,8 @@ on it.
 |----|---------|---------|------------|
 | 1b | `perses/plugins` | Canvas model + renderer + layered layout + schema/SDK/docs/tests (incl. Task 9); inert `attributes` fields, no resolver wiring | — |
 | 2 | `perses/spec`, `perses/shared` | `GraphData`, `GraphQuery`, `GraphQueryPlugin`, `DataQueriesProvider` branch (JsonQuery-style); no backend changes — perses/perses consumes the kind from spec (perses/perses#4326) | 1b merged (shape proven); template: spec#70 + shared#249 |
-| 3 | `perses/plugins` | Canvas `GraphQuery` source; Korrel8r datasource + query plugin | 2 released |
+| 3a | `perses/plugins` | Canvas `GraphQuery` source: `supportedQueryTypes` + `GraphData`→`NodeSpec`/`EdgeSpec` mapping; no Korrel8r vocabulary | 2 released |
+| 3b | `perses/plugins` | Korrel8r datasource + query plugin | 3a merged; 2 released |
 | 1a | `perses/shared` | `LinkableItem`, `LinkResolver`, `LinkResolverProvider`, `useLinkResolver` | — (open anytime; cross-linked from PR 3) |
 | 1c | `perses/plugins` | Canvas link resolution: `itemLinks.ts` + wiring, sanitizer/precedence tests, Task 9c fixture/link tests and docs update; e2e additions negative-only | 1a released |
 
@@ -382,14 +395,22 @@ Link resolution (1a + 1c) is deliberately **last**: nothing submits, renders or 
 without it — items simply are not clickable yet, authored `url`s keep working — so PRs 2 and 3
 (and the data-source-to-rendered-graph E2E test) do not wait on it. 1c needs 1a **released**
 (a published `@perses-dev/plugin-system` version), not just merged. The cost is reviewer optics:
-PR 3 ships `attributes` nothing consumes until 1c, so PR 3 cross-links 1a/1c and the RFC still
+PR 3b ships `attributes` nothing consumes until 1c, so PR 3b cross-links 1a/1c and the RFC still
 discusses the resolver early even though its code lands last.
 
-Progress (2026-12-11): RFC posted (discussion 4814, [comment 20271404](https://github.com/perses/perses/discussions/4814#discussioncomment-20271404),
-updated per maintainer feedback). PR 1a is open (perses/shared#497). PRs 1b/1b-icons/1c are
-implemented in `~/src/perses-plugins`; 1b (perses/plugins#1004) and the icons split
-(perses/plugins#1005) are open; 1c needs a rebase and Task 11
-(`.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`). PR 2 and PR 3 are not started.
+Progress (synced 2026-12-14): RFC posted (discussion 4814, [comment 20271404](https://github.com/perses/perses/discussions/4814#discussioncomment-20271404),
+updated per maintainer feedback). PR 1a is open (perses/shared#497, 1 approval). PRs 1b/1c are
+implemented in `~/src/perses-plugins`: 1b is open (perses/plugins#1004); its local branch
+`perses/graph-model-0` was rebased 2026-12-14 onto `origin/main` (which now has the icons PR,
+perses/plugins#1005, merged) — commit is now `22808fa2` (was the squashed `e0f64704`); 1c
+(`perses/link-resolver-1` @ `7e672612`) needs a rebase onto `22808fa2` and Task 11
+(`.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`). PR 2 is implemented on both sides (spec:
+`~/src/perses-spec` `perses/graph-query-0` @ `765487d`, gate verified, not pushed; shared:
+`~/src/perses-shared` `perses/graph-query-0` @ `0d8ee5ec`, verified, not pushed — spec bump
+pending release). PR 3 was split into PR 3a (Canvas `GraphQuery` source) and PR 3b (Korrel8r
+plugins) after a builder check found the Canvas-side mapping was unscoped work, not a one-line
+change; both are designed (`.ai/plans/2026-12-14-pr3a-canvas-graphquery-source-design.md`,
+`.ai/plans/2026-12-14-pr3b-korrel8r-plugins-design.md`), awaiting approval, not yet built.
 
 1a is deliberately small and independent: a host extension point that any panel can use, with no
 graph vocabulary in it. PR 2 is two coordinated pull requests (spec → shared) modelled on the

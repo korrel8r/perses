@@ -39,6 +39,10 @@ The graph starts with the neighborhood of all ConfigMaps.
 
 To try another query, select dashboard **Edit** → panel **pencil** → **Query**; choose **Neighbors** or **Goals**, then **Apply** and **Save**. The graph uses the dashboard time range. Expand **JSON response** to inspect the data, or use the adjacent copy button to copy it for pasting elsewhere. Node, edge, and query clicks open a demo dialog that may contain sensitive data.
 
+### Live demo of the upstream-style plugins
+
+`~/tmp/perses/demo.sh` serves a standalone page that draws a live Korrel8r graph with the `Korrel8rGraphQuery` plugin and the stock Canvas panel from a [perses/plugins](https://github.com/perses/plugins) checkout. It needs no Perses server, because `GraphQuery` is not in a released Perses yet. See `~/tmp/perses/demo/README.md`.
+
 ## Status
 
 **Datasource — prototype:** Supports direct and Perses-proxied requests to Korrel8r `POST /graphs/neighbors` and `POST /graphs/goals` at `/api/v1alpha1`. Requests time out after a per-datasource timeout in seconds (default 60); raise it for deep neighbor searches on slow clusters. Direct HTTP has integration tests; proxy authentication, token lifecycle, CORS, and complete API response types need verification.

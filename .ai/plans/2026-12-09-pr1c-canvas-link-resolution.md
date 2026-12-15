@@ -12,21 +12,55 @@
 
 **Testing decision (agreed):** positive link behaviour is tested **vitest only** — the real `LinkResolverProvider` with a stub resolver, at component level. No resolver scaffolding is added to the e2e dev app; Playwright additions cover only negative behaviour (see Task 9c).
 
-## Status (synced with `~/src/perses-plugins`, 2026-12)
+## Status (synced with `~/src/perses-plugins`, 2026-12-15)
 
-Branch `feat/canvas-link-resolver` (`9611689a`, `d084e805`) sits directly on `feat/canvas-graph-model`
-(`01a14e6c`). Done: the implementation (`itemLinks.ts`, wiring in `PanelNodeLayer` and `ItemMenu`,
-sanitizer + precedence tests), **Task 10** (split verified; 1b has no resolver references; both
-branches pass tests and type-check) and **Task 9c** (fixture, vitest resolver tests, docs). Edge
-links were descoped (2026-12-11); the commit message and docs now say edges are not linked. The Playwright
-step of 9c is deferred: 1b never created the e2e canvas dashboard or `canvas-graph.spec.ts`.
-Remaining: **Task 11** (checks, PR), blocked on a published `@perses-dev/plugin-system` release
-containing 1a, and on PRs 1b, 2 and 3 landing first.
+Attempted the rebase of `perses/link-resolver-1` (`7e672612`) onto 1b's current tip (`22808fa2`,
+after the icons merge): **not clean, and the conflict is semantic, not mechanical.** 1b's model moved
+on further than the old "no-ids"/"copyText→url" notes below anticipated:
 
-**Rebase note (2026-12-11):** 1b's tip is now `0cced99e` (amended: CUE re-formatted with cue
-v0.17.1, the CI-pinned version) and is open as perses/plugins#1004; the icons split is open as
-perses/plugins#1005. This branch still sits on the stale duplicate `98f87986` and must be rebased
-onto `57d516df` before Task 11.
+- `ItemMenu.tsx` **already renders a `url`-bearing `MenuItem` as a real `<a href>` itself**, with no
+  `hrefFor` callback prop at all — the caller (`PanelNodeLayer`) resolves+sanitizes each item's `url`
+  before handing the menu its items. There is no copy-to-clipboard anywhere in 1b (confirms the
+  earlier "drop copy-to-clipboard entirely" decision is already upstream, not something 1c needs to
+  remove from the *model* — only from its own now-obsolete diff).
+- `PanelNodeLayer.tsx` **already has a `resolveUrl(url, variableValues)` helper** doing exactly the
+  sanitize+interpolate step the old `useItemHref` did, used for both the node's own `href` and (via
+  `handleOpenMenu`) every menu item's `url` before `ItemMenu` ever sees it.
+- 1b's `CanvasPanel.graph.test.tsx` fixture **already carries `attributes`** on representative nodes
+  and menu items (Task 9c Step 1's work is already upstream, done as part of 1b's own Task 9, not as
+  a separate 1c addition).
+
+So 1c's real remaining job is narrower than the old diff: thread `useLinkResolver()` into the single
+`resolveUrl` call site (made into one `useItemHref` hook, replacing `resolveUrl`, used for both the
+node `href` and each menu item's `url`, resolver-wins-over-authored-`url`), consuming `LinkableItem`
+with **no `id` field** (confirmed against `~/src/perses-shared` `perses/link-resolver-0` —
+`{ source?, role?, label?, attributes? }`). `ItemMenu.tsx` needs **no changes at all**: it already
+just renders whatever `url` it's handed. The old `7e672612` diff's `ItemMenu.tsx`/`ItemMenu.test.tsx`
+hunks (hrefFor prop, copy icon, live region) are obsolete and are dropped, not merged.
+
+**Done, 2026-12-15.** Implemented on branch `perses/link-resolver-2` (off `perses/graph-model-0` @
+`22808fa2`), squashed to a single commit, now `48d71f8a` after a fix pass: `itemLinks.ts` rewritten
+fresh (Task A), `PanelNodeLayer` wired to it (Task B, `ItemMenu.tsx` untouched as predicted), the
+positive resolver suite added to `CanvasPanel.graph.test.tsx` and the docs rewritten (Task 9c).
+Developed and tested against a local build of `~/src/perses-shared` `perses/link-resolver-0` @
+`a2646d1e` (rebuilt `dist/` after fixing a contaminated `node_modules/@perses-dev/spec` from earlier
+branch-switching; installed into `~/src/perses-plugins` by overwriting the hoisted
+`node_modules/@perses-dev/plugin-system` directly, since `npm install`, even `--force`, kept
+resolving the registry-published version instead of the local tarball — see the ledger for the full
+finding). A fresh-context review (OK with notes) found two Important doc inconsistencies — leftover
+"planned link-resolver" wording in `docs/canvas/model.md` contradicting its own new `## Links`
+section, and `EdgeSpec.attributes`'s JSDoc in `model.ts` wrongly claiming edges are passed to the
+resolver — both fixed and amended into the squashed commit, plus a regression test proving an edge's
+`attributes` never reach the resolver. Verified post-fix: `npm run test -w canvas` 358/358,
+type-check/lint/format clean (repo-wide lint/type-check/test also verified pre-fix at 33/33/34
+workspaces respectively; re-verifying repo-wide after the fix pass is optional since the fix touched
+only `canvas` and `docs/canvas`). Old branch `perses/link-resolver-1` @ `7e672612` is obsolete, kept
+for history. **Remaining: Task 11 Step 2** (open the PR) — stays unopened, blocked on PR 1a released
+and on 1b/2/3 landing, per the master design's sequencing.
+
+**Rebase note (2026-12-14, superseded above):** 1b was squashed to `e0f64704`, then rebased again
+2026-12-14 onto `origin/main` (which now includes the icons PR) → `22808fa2`. Rebase onto
+`22808fa2`.
 
 ## Global Constraints
 
@@ -52,60 +86,42 @@ PR 1c specific:
 
 ## Remaining work
 
-> **No-ids change (2026-12-11):** `LinkableItem.id` was removed from PR 1a (perses/shared#497). Stop passing `id` in `itemLinks.ts` (`LinkableSource.id` goes too), drop `id` assertions in the tests, `MenuItem.id` is already gone from 1b (`57d516df`; entries are keyed by index), so rebase onto it and drop any `id` use in this branch.
+> **Superseded 2026-12-15:** the "No-ids change" and "Rebase warning" notes below were written against the old `hrefFor`/`copyText` shape. 1b's actual current shape (confirmed 2026-12-15) needs neither note acted on separately — see "Status" above. Kept for history.
 
-> **Rebase warning (2026-12-11):** 1b's final model (`0cced99e`) replaced `MenuItem.copyText` with `url` and made `menu` a `Menu { title?, items }`. The 1c branch still uses `copyText` (schema, Go SDK, `ItemMenu`, fixtures); the rebase must drop that and reconcile the tests below ("`copyText` menu items…", "no `copyText`") with `url`-bearing items.
+> **No-ids change (2026-12-11):** `LinkableItem.id` was removed from PR 1a (perses/shared#497). `LinkableSource` (the new `itemLinks.ts`) has no `id` field either.
 
-### Task 10: Split the commit out of the 1b branch
-
-**Files:** none (git surgery only).
-
-- [ ] **Step 1: Create the 1c branch**
-
-On the 1b branch in `~/src/perses-plugins`, create a branch at `7fbf06ee` (e.g. `canvas-link-resolution`). Rebase 1b's branch so its Task 9 commit sits directly on `4d41313c`, dropping `7fbf06ee` from it. Any test or fixture hunk that references `useLinkResolver`/`itemLinks` moves with 1c.
-
-- [ ] **Step 2: Verify both branches**
-
-Run on 1b: `npm run test -w canvas && npm run type-check -w canvas`. Expected: PASS with no references to the resolver.
-Run on 1c: the same. Expected: PASS.
-
-### Task 9c: Fixture extension, vitest resolver tests, docs
+### Task A: Rewrite `itemLinks.ts`/`itemLinks.test.tsx` against the current `LinkableItem` shape
 
 **Files:**
-- Modify: `canvas/src/components/panel/CanvasPanel.graph.test.tsx`
-- Create/modify: resolver-focused cases in `ItemMenu.test.tsx`, `PanelNodeLayer.test.tsx` (several already exist from `7fbf06ee`; review rather than recreate)
-- Modify: `e2e/src/tests/canvas/canvas-graph.spec.ts`, `docs/canvas/model.md`
+- Modify: `canvas/src/utils/itemLinks.ts`, `canvas/src/utils/itemLinks.test.tsx`
 
 **Interfaces:**
-- Consumes: `LinkResolverProvider`, `useLinkResolver`, `LinkableItem` from `@perses-dev/plugin-system` (PR 1a); `attributes` fields shipped inert in 1b.
-- Produces: no new exports.
+- Consumes: `LinkResolver`, `LinkResolverProvider`, `useLinkResolver`, `LinkableItem` from `@perses-dev/plugin-system` (local tarball of `perses/link-resolver-0` @ `a2646d1e` until released).
+- Produces: `useItemHref(): (role: 'node' | 'menu-item', item: { label?: string; attributes?: Record<string, unknown> }, authoredUrl: string | undefined) => string | undefined` — replaces `PanelNodeLayer.tsx`'s local `resolveUrl` entirely (Task B consumes this).
 
-- [ ] **Step 1: Add `attributes` to the 1b fixture**
+- [ ] Write failing tests for: resolver URL used when present; authored `url` fallback when the resolver returns `undefined`; `undefined` result when neither resolves (no href); no provider mounted falls back to authored `url`; sanitizer rejects `javascript:`/`data:`/variable-supplied-scheme from *either* source; the resolver receives `{ role, label, attributes, source: { pluginKind: 'Canvas' } }` with no `id` key.
+- [ ] Implement, run RED→GREEN, commit.
 
-Extend the Task 9 fixture in `CanvasPanel.graph.test.tsx` with `attributes` on representative nodes and menu items (edge `attributes` may stay in the spec: they are inert). In the bare (no provider) render, assert these items are **inert**: no `href`, no pointer cursor — proof that `attributes` alone changes nothing without a host.
+### Task B: Wire `useItemHref` into `PanelNodeLayer`
 
-- [ ] **Step 2: Add the positive vitest suite**
+**Files:**
+- Modify: `canvas/src/components/panel/PanelNodeLayer.tsx` (delete the local `resolveUrl` function; call `useItemHref()` for the node's own `href` and, inside `handleOpenMenu`, for each menu item's `url`)
 
-Wrap the panel in the real `LinkResolverProvider` with a stub resolver, e.g. `(item) => 'https://example.com/' + item.label`. Assert:
-- a resolved node/menu item renders as `<a href="https://example.com/<label>">`; edges never render as links in this PR;
-- a resolver URL wins over the item's authored `url`;
-- `copyText` menu items that also resolve render as links (both affordances at once);
-- the resolver receives the expected `LinkableItem` (`source`, `role`, `label`, `attributes` carried through);
-- a resolver returning `undefined` falls back to authored `url`, else renders inertly.
-Keep the existing `7fbf06ee` sanitizer cases (a resolver returning `javascript:`/`data:` URLs must not navigate).
+**Interfaces:** Consumes Task A's `useItemHref`. No change to `ItemMenu.tsx` — it keeps rendering whatever `url` it's handed, exactly as today.
 
-- [ ] **Step 3: Add negative-only Playwright coverage**
+- [ ] Write failing tests in `PanelNodeLayer.test.tsx` for: a node's authored `url` still works with no provider (regression); a mounted resolver overrides it; a menu item's `url` goes through the same precedence.
+- [ ] Implement, run RED→GREEN, commit.
 
-In `canvas-graph.spec.ts`, assert an `attributes`-carrying node in the e2e dashboard has no `href` and no pointer cursor (no provider is mounted), while an authored-`url` node still opens its link. Add no resolver scaffolding to the e2e dev app.
+### Task 9c: Positive resolver suite and docs
 
-- [ ] **Step 4: Update the docs**
+**Files:**
+- Modify: `canvas/src/components/panel/CanvasPanel.graph.test.tsx` (fixture already has `attributes`, from 1b's own Task 9 — add a new describe block, do not duplicate the fixture)
+- Modify: `docs/canvas/model.md`
 
-Replace the 1b placeholder text in `docs/canvas/model.md`'s "Links" section: item links come from the embedding application's `LinkResolverProvider`; `attributes` are the host's payload, opaque to Canvas; resolver URLs win over authored `url`s; without a provider there is no data-driven navigation, only authored `url`s. Mention playback affordances (hover preview, middle-click, open-in-new-tab) since items are real `<a>` elements.
-
-- [ ] **Step 5: Run it all**
-
-Run: `npm run test -w canvas`
-Expected: PASS.
+- [ ] Add the positive vitest suite: wrap the panel in the real `LinkResolverProvider` with a stub resolver; assert a resolved node/menu item renders as `<a href>`; a resolver URL wins over the item's authored `url`; a resolver returning `undefined` falls back to authored `url`, else renders inertly; edges never render as links.
+- [ ] Update `docs/canvas/model.md`'s "Links" section: item links come from the embedding application's `LinkResolverProvider`; `attributes` are the host's payload, opaque to Canvas; resolver URLs win over authored `url`s; without a provider there is no data-driven navigation, only authored `url`s; playback affordances (hover preview, middle-click, open-in-new-tab) since items are real `<a>` elements.
+- [ ] **Playwright coverage deferred** — no e2e canvas dashboard exists; do it if/when one is created.
+- [ ] Run `npm run test -w canvas`, expect PASS. Commit.
 
 ### Task 11: Repository checks and PR
 

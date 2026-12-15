@@ -22,6 +22,7 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 
 - **No fabricated ids (decided 2026-12-11).** `MenuItem` has no `id`; `GraphDataEdge.id` is optional; only `GraphDataNode.id` is required (edges refer to it). Also removed `LinkableItem.id` from shared#497.
 - **`Status`, not `ItemStatus`** in spec ("Item" adds nothing). Canvas keeps `ItemStatus` until PR 3 switches it to the spec types.
+- **`url` added to `GraphDataNode`** (decided 2026-12-14, superseding the design doc's earlier exclusion of `url`): two linking styles are wanted — a source that can compute a URL at graph construction ships it in `url` (no host needed); URLs that need host context go through `attributes` + the link resolver. Canvas's existing precedence reconciles them (resolver wins, both sanitized). Edges carry no `url` (edge linking descoped in 1c).
 - **`kind` dropped from `GraphDataNode`** (decided 2026-12-11; Canvas derives the node shape from `icon`). **`GraphMetadata` extends `BaseMetadata` with an open index signature**, and `GraphData.metadata?: GraphMetadata` (as implemented 2026-12-11; follows the `JsonMetadata` precedent).
 
 - **`Badge`, `Menu`, `MenuItem`, `Status` move to spec** (design doc). Today Canvas defines them locally (PR 1b, perses/plugins#1004: `canvas/src/model.ts`). Spec's copies must be field-identical so Canvas can later import them. Do **not** change PR 1b while it is in review; switching Canvas to the spec types happens in PR 3.
@@ -39,14 +40,14 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 
 ## Tasks
 
-### Task 1: Prepare clones (spec side DONE 2026-12-11; shared branch still to create)
+### Task 1: Prepare clones (DONE 2026-12-14; shared branch created)
 - [x] `~/src/perses-spec` cloned from perses/spec (`origin` is upstream directly; **no fork remote yet** — run `gh repo fork perses/spec --remote=false` and add it as `alanconway` when ready to push, Task 4).
 - [x] Findings: only `ts/.../query-type/{index,query,json-data}.ts`, `go/plugin/plugin.go` and generated `cue/plugin/plugin_go_gen.cue` mention query kinds — no Zod schema, no Java, no other test lists them (same 5 files as spec#70). Release is a separate maintainer step (`RELEASE.md`: version bump in `ts/package.json` + `java/pom.xml`), not part of our PR.
 - [x] Toolchain: spec CI pins **cue v0.18.0** (language version v0.18.0), unlike perses/plugins (v0.17.1). Installed side by side: `export PATH=$HOME/.local/cue-0.18/bin:$PATH GOTOOLCHAIN=auto` for spec work; do not put it on PATH for perses-plugins. TS: `export PATH=$HOME/.local/node24/bin:$PATH`, run from `ts/`.
 - [x] Baseline on `main` (c6f3161): `make checkformat go-test cue-eval cue-test` pass; `make cue-gen` yields zero diff; `npm ci && npm run lint|type-check|test` pass (lint: 1 existing warning in `src/schema/panel.test.ts`). Full gate for Task 2: the above plus `make checkunused checkstyle` and `npm run format:check build`.
-- [ ] `~/src/perses-shared`: new branch off `main` (not off `perses/link-resolver-0`, so PR 1a stays independent), e.g. `perses/graph-query-0`.
+- [x] `~/src/perses-shared`: new branch off `main` (not off `perses/link-resolver-0`, so PR 1a stays independent), e.g. `perses/graph-query-0`. — done: `perses/graph-query-0` off `main`@`8379b2b9`
 
-### Task 2: perses/spec — GraphData type and kind — **DONE 2026-12-11** (branch `perses/graph-query-0`, commit `4f97632`)
+### Task 2: perses/spec — GraphData type and kind — **DONE 2026-12-11, rebased 2026-12-14** (branch `perses/graph-query-0`, commit `765487d` on `main`@`2054e4f`; **not yet pushed** — no fork remote yet, see Task 1)
 **Files:** `ts/src/dashboard/query-type/graph-data.ts` (new), `.../index.ts`, `.../query.ts`, `go/plugin/plugin.go`, `cue/plugin/plugin_go_gen.cue` (generated).
 - [x] Define in `graph-data.ts` (shape from the design doc; copy `Status`/`Badge`/`MenuItem` field-for-field from `canvas/src/model.ts` in perses/plugins#1004):
   `Status = 'ok' | 'info' | 'warning' | 'error'`; `Badge` (`text`, `status?`); `Menu` (`title?`, `items`); `MenuItem` (`label`, `badges?`, `url?`, `attributes?`); `GraphDataNode` (`id`, `label?`, `icon?`, `status?`, `badges?`, `tooltip?`, `menu?: Menu`, `attributes?`); `GraphDataEdge` (`id?`, `source`, `target`, `label?`, `tooltip?`, `attributes?`); `GraphData { nodes; edges; metadata? }` — decide on `metadata?: BaseMetadata` (other query data types carry it; see `base-metadata.ts`) and mirror what `TimeSeriesData`/`LogData` do.
@@ -55,16 +56,15 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 - [x] Tests: JsonQuery added none, so neither does GraphQuery (verified against the spec test layout).
 - [ ] Verify: spec's full check target (TS build/lint/test, Go test, CUE up to date) on the branch before pushing.
 - Commit `-s`; open PR `[FEATURE] Add GraphData query type`.
-
-### Task 3: perses/shared — GraphQueryPlugin and runtime
+### Task 3: perses/shared — GraphQueryPlugin and runtime — **implementation DONE 2026-12-14** (branch `perses/graph-query-0` @ `0d8ee5ec`; verified: plugin-system lint/type-check/format/test 236/236/build + `make checklicense` pass; repo-wide test 6/6 workspaces green; the `dashboards` type-check failure pre-exists on `main` with the local spec tarball — spec-main drift vs the pinned beta, unrelated to this change; **not pushed**). Remaining: the spec version bump and opening the PR, blocked on the spec PR merging and a spec release.
 **Files:** `plugin-system/src/model/graph-queries.ts` (new) + `model/index.ts` + `model/plugins.ts`; `src/runtime/graph-queries.ts` (new) + `runtime/index.ts`; `runtime/DataQueriesProvider/DataQueriesProvider.tsx` + `.test.tsx`; `src/test/mock-data.ts`.
-- [ ] Model: `GraphQueryContext { variableState; datasourceStore; absoluteTimeRange }` — **decide**: JsonQuery omitted time range as "not time-range dependent"; a graph (e.g. correlation) query may be. Prefer including `absoluteTimeRange` (as `LogQueryContext` does) and make it optional-to-use. `GraphQueryPlugin<Spec> extends Plugin<Spec> { getGraphData(spec, ctx, abortSignal?): Promise<GraphData>; dependsOn?(spec, ctx) }`; add `GraphQuery: GraphQueryPlugin` to `SupportedPlugins`.
-- [ ] Runtime: `useGraphQueries(definitions)` modelled on `useJsonQueries` (query key `['query','GraphQuery',definition,variableValues, timeRange]`, same refetch/stale options); export `GraphQueryDefinition`.
-- [ ] `DataQueriesProvider`: filter `kind === 'GraphQuery'`, call `useGraphQueries`, add to `refetchAll`, merged results and memo deps.
-- [ ] Tests: `MOCK_GRAPH_DATA`; `vi.mock('../graph-queries', …)`; "should return the correct data for GraphQuery" mirroring the JsonQuery test.
-- [ ] Bump `@perses-dev/spec` dependency (all `package.json`s that pin it, `PluginRuntime.tsx` shared version + `requiredVersion`, `cue.mod/module.cue`, lockfile) to the spec release containing Task 2 — **blocked until released**; develop against a local `npm link`/file dependency meanwhile and revert before pushing.
-- Verify: `npm run lint && npm run format:check && npm run type-check && npm run test && npm run build`, `make checklicense`.
-- Commit `-s`; open PR `[FEATURE] Add GraphQuery support` (draft until the spec release).
+- [x] Model: `GraphQueryContext { timeRange; variableState; datasourceStore }` (decided: `absoluteTimeRange` included, LogQuery-style, no `refreshKey`) — **decide**: JsonQuery omitted time range as "not time-range dependent"; a graph (e.g. correlation) query may be. Prefer including `absoluteTimeRange` (as `LogQueryContext` does) and make it optional-to-use. `GraphQueryPlugin<Spec> extends Plugin<Spec> { getGraphData(spec, ctx, abortSignal?): Promise<GraphData>; dependsOn?(spec, ctx) }`; add `GraphQuery: GraphQueryPlugin` to `SupportedPlugins`.
+- [x] Runtime: `useGraphQueries(definitions)` modelled on `useJsonQueries` (query key `['query','GraphQuery',definition, timeRange, variableValues]`, same refetch/stale options); export `GraphQueryDefinition`.
+- [x] `DataQueriesProvider`: filter `kind === 'GraphQuery'`, call `useGraphQueries`, add to `refetchAll`, merged results and memo deps.
+- [x] Tests: `MOCK_GRAPH_DATA`; `vi.mock('../graph-queries', …)` (also in the usage-metrics test file); "should return the correct data for GraphQuery" mirroring the JsonQuery test.
+- [ ] Bump `@perses-dev/spec` dependency (all `package.json`s that pin it, `PluginRuntime.tsx` shared version + `requiredVersion`, `cue.mod/module.cue`, lockfile) to the spec release containing Task 2 — **blocked until released**; develop against a local `npm link`/file dependency meanwhile and revert before pushing. (Currently developing against a tarball of the spec branch installed with `--no-save`; package.json/lockfile are untouched — run `npm ci` before pushing.)
+- Verify: `npm run lint && npm run format:check && npm run type-check && npm run test && npm run build`, `make checklicense`. — done 2026-12-14 except the pre-existing `dashboards` type-check failure noted above
+- Commit `-s`; open PR `[FEATURE] Add GraphQuery support` (draft until the spec release). — committed `0d8ee5ec`; PR NOT opened (push-nothing instruction)
 
 ### Task 4: Cross-link and open
 - [ ] Open spec PR first; shared PR (draft) cites it; both cite discussion 4814 and JsonQuery precedent (spec#70, shared#249). State plainly: "no perses/perses changes needed (perses/perses#4326)".
@@ -73,7 +73,7 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 ### Task 5: Update master design and spec
 - [ ] Mark PR 2 progress in the design doc status block; keep README TODO 5 / `graph-panel.md` Planned Changes row in sync.
 
-### Task 6: Fix the stale shape in the discussion comment — **DONE** (comment 20271404 was edited before this plan was last checked; its `GraphData` snippet and edit note now match the implemented shape, including `metadata?: BaseMetadata`, dropped fields, edge `tooltip`, and no ids)
+### Task 6: Fix the stale shape in the discussion comment — **DONE 2026-12-11** (comment 20271404 was edited; its `GraphData` snippet and edit note now match the implemented shape, including `metadata?: BaseMetadata`, dropped fields, edge `tooltip`, and no ids)
 - [x] Update discussion comment 20271404 so its `GraphData` interfaces match the design doc (drop `category`, `value`, `emphasis`, `disabled*`, `bidirectional`, edge `status`; add node `kind`, edge `tooltip`); this also makes the dropped fields' removal visible to the maintainer who endorsed the earlier decoration list. Do this **before** Task 4.
 
 ## Review focus
