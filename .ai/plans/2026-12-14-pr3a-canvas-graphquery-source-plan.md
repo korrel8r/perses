@@ -33,8 +33,10 @@ Development and testing happen now against a local tarball of `~/src/perses-spec
 ## Status (2026-12-15)
 
 **Implemented** on `perses/graphquery-source-0` (off `perses/graph-model-0` @ `22808fa2` in
-`~/src/perses-plugins`), a single squashed commit, tip `aca53fbe` (on `perses/graph-model-0` @ `e47c7970`); canvas suite 346/346, type-check, lint, format,
-license and docs checks clean. Not pushed; PR stays unopened pending PR 2's release. Deviations:
+`~/src/perses-plugins`), a single squashed commit, tip `09fff9ab` (on `perses/graph-model-0` @ `e47c7970`); canvas suite 339/339, type-check, lint, format,
+license and docs checks clean. Simplified 2026-12-15: `graphData.test.ts` (7 unit tests) dropped as redundant
+with the `CanvasPanel.graphQuery.test.tsx` integration tests — determinism and edge-id disambiguation
+now have no direct coverage. Not pushed; PR stays unopened pending PR 2's release. Deviations:
 `GraphDataNode` has no `url` (dropped from mapping/tests); widening `QueryData` needed
 `'series' in data` guards in `CanvasPanel` (Task 2 commit); labelPosition `below` for icon nodes,
 `center` for rectangles.
