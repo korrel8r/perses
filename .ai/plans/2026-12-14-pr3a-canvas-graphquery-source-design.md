@@ -17,7 +17,7 @@ work.
 
 **Depends on:** PR 2 released, for the same reason PR 3b does — `GraphData` must be a real,
 published type to import. Development and testing happen now against the local spec tarball
-(`~/src/perses-spec` `perses/graph-query-0` @ `765487d`), same technique as PR 2's shared side.
+(`~/src/perses-spec` `perses/graph-query-0` @ `5b604330`), same technique as PR 2's shared side.
 
 **Branch base:** `perses/graph-model-0` (2026-12-14: rebased onto `origin/main`@`5862810e`, which
 already includes the icons commit `29810387` — merged upstream, perses/plugins#1005 — so 1b's commit,
@@ -61,9 +61,11 @@ is needed.
   `attributes` map) — same spirit as PR 1b's Task 9 fixture, but query-sourced instead of
   authored/generated.
 - No Korrel8r vocabulary anywhere (constraint inherited from the master design's anti-goals).
-- Canvas's local `ItemStatus`/`Badge`/`Menu`/`MenuItem` (`model.ts`) are deleted and replaced with
-  imports of `Status`/`Badge`/`Menu`/`MenuItem` from `@perses-dev/spec` (PR 2 plan's already-recorded
-  decision: "`Status`, not `ItemStatus`... Canvas keeps `ItemStatus` until PR 3 switches it to the
+- An empty graph (no nodes, or null node list) shows a centered "Graph is empty." notice over the
+  still-pannable canvas, so the user can tell an empty result from a failed or pending operation.
+- Canvas's local `ItemStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem` (`model.ts`) are deleted and replaced with
+  imports of `GraphStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem` from `@perses-dev/spec` (PR 2 plan's already-recorded
+  decision: "`GraphStatus`, not `ItemStatus`... Canvas keeps `ItemStatus` until PR 3 switches it to the
   spec types" — this PR is that switch). No new dependency: `canvas/package.json` already depends on
   `@perses-dev/spec` (`model.ts` already imports `TimeSeriesData` from it).
 
@@ -92,7 +94,7 @@ is needed.
 ## Constraints
 
 - No Korrel8r (or any other source's) vocabulary in `canvas/src` — this is generic infrastructure.
-- The `ItemStatus`→`Status` switch is TypeScript-only. Canvas's Go SDK (`canvas/sdk/go/canvas.go`)
+- The `ItemStatus`→`GraphStatus` switch is TypeScript-only. Canvas's Go SDK (`canvas/sdk/go/canvas.go`)
   keeps its own local `ItemStatus` Go type (`OKStatus`/`InfoStatus`/`WarningStatus`/`ErrorStatus`) —
   no upstream precedent has one plugin's Go SDK import another's generated types across module
   boundaries (`canvas/go.mod` depends on `github.com/perses/spec` only indirectly today), and
@@ -115,12 +117,12 @@ is needed.
 ### Switch Canvas's local types to `@perses-dev/spec`'s
 
 Five TypeScript sites reference the local names (verified by grep): `model.ts` (defines `ItemStatus`,
-`Badge`, `Menu`, `MenuItem`, and the two `status?: ItemStatus` fields on `NodeSpec`/`EdgeSpec`'s
+`GraphBadge`, `GraphMenu`, `GraphMenuItem`, and the two `status?: ItemStatus` fields on `NodeSpec`/`EdgeSpec`'s
 supertype), `hooks/useCanvasTheme.ts` (`Record<ItemStatus, string>`), and `utils/badgePlacement.ts`
 (`STATUS_GLYPH_PATHS: Partial<Record<ItemStatus, string>>`, a `glyph?: ItemStatus` field). The change
-is mechanical: delete the four local type definitions from `model.ts`; import `Status`, `Badge`,
-`Menu`, `MenuItem` directly from `@perses-dev/spec` and rename every use site from `ItemStatus` to
-`Status` (there is no behavioural difference; the literal union and the two interfaces are already
+is mechanical: delete the four local type definitions from `model.ts`; import `GraphStatus`, `GraphBadge`,
+`GraphMenu`, `GraphMenuItem` directly from `@perses-dev/spec` and rename every use site from `ItemStatus` to
+`GraphStatus` (there is no behavioural difference; the literal union and the two interfaces are already
 structurally identical between Canvas's copy and the spec's, per the PR 2 plan's "field-identical"
 requirement). `NodeSpec.status` and `EdgeSpec`'s equivalent field keep their field name (`status`),
 only the referenced type name changes.
@@ -186,7 +188,7 @@ on `node.kind` (`rectangle`/`icon`/`text`), which this mapping sets per node alr
   nodes render with the right `kind`/icon/badges/status/menu, layout runs (`layout.kind: 'top-down'`
   case), and no threshold legend appears.
 - No Playwright/e2e addition — consistent with 1b/1c's decision to defer the e2e canvas dashboard.
-- The `ItemStatus`→`Status` switch needs no new tests: it is a type-only change, verified by
+- The `ItemStatus`→`GraphStatus` switch needs no new tests: it is a type-only change, verified by
   `npm run type-check -w canvas` and the existing suite staying green (no new failures expected,
   since the union and interfaces are field-identical).
 

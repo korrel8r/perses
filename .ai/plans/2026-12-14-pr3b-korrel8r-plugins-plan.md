@@ -26,7 +26,7 @@ path in this plan is under `~/src/perses-plugins/korrel8r/` unless stated otherw
 
 **Depends on:** PR 3a complete (Canvas must render a `GraphQuery` result) and PR 2 released, for the
 real dependency. Development and testing happen now against local tarballs: `~/src/perses-spec`
-`perses/graph-query-0` @ `765487d`, `~/src/perses-shared` `perses/graph-query-0` @ `0d8ee5ec`, same
+`perses/graph-query-0` @ `5b604330`, `~/src/perses-shared` `perses/graph-query-0` @ `0d8ee5ec`, same
 `npm pack` + `npm install -w korrel8r ... --no-save` technique as PR 2/3a. `getGraphData` is also
 exercised against the live snoflake cluster via `mcp__korrel8r` (Task 9) — development-time only, not
 a CI test.
@@ -38,7 +38,18 @@ instead follows `tempo/`'s real, validated layout exactly (`tempo/src/model/`,
 `tempo/schemas/datasource/`, `tempo/schemas/tempo-trace-query/`, `tempo/sdk/go/{datasource,query}/`)
 — same two-plugin shape the design approved, more precise file paths. See each task's Files list.
 
-## Status (2026-12-15)
+## Status (2026-12-15; updated 2026-12-16)
+
+**2026-12-16 — icon mapping expanded (decided in-session):** the full class list from the old panel
+plus `k8s:Job`, rbac (Role/ClusterRole/RoleBinding/ClusterRoleBinding), `NetworkPolicy`, CRD and
+kubevirt VM/VMI is now mapped (see the Task 4 table). Five new icons went into the Canvas registry
+via PR 3a: `Briefcase`, `RecordCircleOutline`, `FormatListChecks` (Event, matching `faListCheck`),
+`DotsHexagon`, `HexagonMultipleOutline`. Roles use `Security` and RoleBindings `Lock`, shared with
+their cluster-scoped counterparts; PV/PVC use `RecordCircleOutline`/`CircleOutline` to restore the
+old panel's dotted/solid-circle distinction. Also renamed spec types
+(`GraphStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem`) throughout canvas and korrel8r to match
+perses/spec#149. Each PR branch still adds exactly one commit (upstream requirement, spec
+`what/system-overview.md` Constraints); heads: 3a `f9a5473e`, 3b `64e05e47`.
 
 **Implemented** on `perses/korrel8r-0` (off `perses/graphquery-source-0` @ `aca53fbe`, in
 `~/src/perses-plugins`), a single squashed commit `f357d713`; korrel8r suite 141 passed / 3 skipped (live integration), repo-wide lint/format/type-check/test,
@@ -283,10 +294,24 @@ writing this, to confirm exact spelling):
 | `k8s:Namespace` | `FolderOutline` |
 | `k8s:ReplicaSet[.apps]` | `ContentDuplicate` |
 | `k8s:Secret` | `FileLockOutline` |
-| `k8s:CronJob` | `History` |
+| `k8s:CronJob[.batch]` | `History` |
 | `k8s:Pod` | `CubeOutline` |
 | `k8s:Deployment[.apps]`, `k8s:DaemonSet`, `k8s:StatefulSet` | `Server` |
-| anything else (e.g. `k8s:Event`, `k8s:Endpoints`, `k8s:Service`, unrecognized domain) | `undefined` |
+| `k8s:Event` | `FormatListChecks` (matches the old panel's `faListCheck`; added to the registry in 3a 2026-12-16) |
+| `k8s:ConfigMap` | `Tune` |
+| `k8s:CustomResourceDefinition.apiextensions.k8s.io` | `Cog` |
+| `k8s:Endpoints` | `DotsHexagon` (added to the registry in 3a 2026-12-16) |
+| `k8s:EndpointSlice.discovery.k8s.io` | `HexagonMultipleOutline` (added to the registry in 3a 2026-12-16) |
+| `k8s:Service` | `Hub` |
+| `k8s:Job[.batch]` | `Briefcase` (added to the registry in 3a 2026-12-16) |
+| `k8s:PersistentVolume` | `RecordCircleOutline` (added to the registry in 3a 2026-12-16; `faCircleDot` equivalent) |
+| `k8s:PersistentVolumeClaim` | `CircleOutline` |
+| `k8s:Route.route.openshift.io`, `k8s:Gateway.gateway.networking.k8s.io`, `k8s:Ingress.networking.k8s.io` | `ShuffleVariant` |
+| `k8s:NetworkPolicy.networking.k8s.io` | `SecurityNetwork` |
+| `k8s:ClusterRole.rbac.authorization.k8s.io`, `k8s:Role.rbac.authorization.k8s.io` | `Security` |
+| `k8s:ClusterRoleBinding.rbac.authorization.k8s.io`, `k8s:RoleBinding.rbac.authorization.k8s.io` | `Lock` |
+| `k8s:VirtualMachine[.kubevirt.io]`, `k8s:VirtualMachineInstance[.kubevirt.io]` | `Monitor` |
+| anything else (unrecognized domain or class) | `undefined` |
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -402,7 +427,7 @@ git commit -s -m "feat(korrel8r): fold structured error notices into one message
 - Consumes: `Korrel8rDatasourceClient`, `GraphStart`, `Korrel8rGraph` (Task 2); `nodeIcon` (Task 4);
   `graphErrorMessage` (Task 5); `sameClass`, `unversionedK8sClass` (Task 3's `k8sClass.ts`);
   `validQuery` (Task 3); `parseGoals` (Task 3); `GraphData`, `GraphDataNode`, `GraphDataEdge`,
-  `Status` from `@perses-dev/spec`.
+  `GraphStatus` from `@perses-dev/spec`.
 - Produces: `export async function getGraphData(client: Korrel8rDatasourceClient, spec:
   Korrel8rGraphQuerySpec, timeRange: AbsoluteTimeRange): Promise<GraphData>` — consumed by Task 7's
   `Korrel8rGraphQuery.getGraphData`.

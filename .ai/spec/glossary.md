@@ -10,7 +10,7 @@
 - **Neighbors** — graph of everything reachable from the start within `depth` rule steps.
 - **Goals** — graph of paths from the start to the given goal classes.
 - **Rule** — Korrel8r rule mapping objects of a start class to a query for a goal class; edges list the rules that produced them (`rules=true`).
-- **Status** — per-query result breakdown (e.g. log levels, alert severities) shown as badges/chips.
+- **GraphStatus** — per-query result breakdown (e.g. log levels, alert severities) shown as badges/chips.
 - **Datasource (Perses)** — configured backend connection; here, `Korrel8rDatasource`.
 - **HTTPProxy (Perses)** — server-side proxy configuration with `url`, optional `secret` (credentials) and `allowedEndpoints`.
 - **Embedding application** — host that renders the panel and may supply `TopologyActionsContext` callbacks (e.g. OpenShift console).

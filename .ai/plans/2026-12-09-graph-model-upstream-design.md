@@ -1,7 +1,7 @@
 # Design: generic graph model, panel, query type, and Korrel8r datasource (upstream)
 
 Date: 2026-12-09
-Status: in progress (last synced 2026-12-14). **PR 1a open: perses/shared#497**
+Status: in progress (last synced 2026-12-16). **PR 1a open: perses/shared#497**
 (branch `alanconway:perses/link-resolver-0` @ `a2646d1e`; checks passing, 1 approval, awaiting
 merge/release). **PR 1b open: perses/plugins#1004** (branch `perses/graph-model-0` @ `e0f64704`,
 squashed to a single commit 2026-12-14; checks passing, review required; `LinkableItem.id` removed
@@ -9,15 +9,55 @@ squashed to a single commit 2026-12-14; checks passing, review required; `Linkab
 (model, schema, SDK, decorations, tooltips, menu, edge labels, layered layout, docs, checks;
 Playwright e2e deferred by decision — 1b never created the e2e canvas dashboard; details retired
 with `2026-12-09-pr1b-canvas-graph-model.md`). PR 1c is implemented
-(`~/src/perses-plugins` branch `perses/link-resolver-1` @ `7e672612`) — remaining
-work is in `.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`: rebase off the stale duplicate
-`98f87986` onto `e0f64704`, then Task 11 (full checks, open PR), blocked on a released PR 1a and on
-PRs 1b, 2, 3 landing first. PR 2 spec side is implemented
-(`~/src/perses-spec` branch `perses/graph-query-0` @ `765487d`, rebased on `main`@`2054e4f`;
-not yet pushed/PR'd; full gate verified 2026-12-14); shared side is implemented
+(`~/src/perses-plugins` branch `perses/link-resolver-2` @ `48d71f8a`, off 1b's tip `22808fa2`; canvas
+suite 358/358, checks clean) — the only remaining work is Task 11 Step 2 (open the PR), blocked on a
+*released* PR 1a (published `@perses-dev/plugin-system` with `useLinkResolver`) and on PRs
+1b, 2, 3 landing first; the old branch `perses/link-resolver-1` @ `7e672612` is obsolete. PR 2 spec side is implemented
+(`~/src/perses-spec` branch `perses/graph-query-0` @ `5b604330`, rebased on `main`@`2054e4f`;
+pushed 2026-12-15, PR opened: perses/spec#149; full gate re-verified 2026-12-15 before pushing; fork is `alanconway/perses-spec` (the name `alanconway/spec` is taken by a redirect to an unrelated old fork, so the fork was created as `alanconway/perses-spec`; remote `alanconway` in `~/src/perses-spec` points there); shared side is implemented
 (`~/src/perses-shared` branch `perses/graph-query-0` @ `0d8ee5ec`, verified, not pushed; spec version
 bump pending a spec release) — plan:
 `.ai/plans/2026-12-11-pr2-graph-query.md`. PR 3 not started; RFC posted to perses/perses #4814.
+
+## PR status table (synced 2026-12-15)
+
+| Plan | Branch | Repo | PR | Accepted |
+|------|--------|------|----|----------|
+| PR 1a — link resolver API | `alanconway:perses/link-resolver-0` @ `a2646d1e` | perses/shared | [#497](https://github.com/perses/shared/pull/497) | no — **open**, checks passing, 1 approval |
+| PR 1b (icons) | `perses/new-icons-0` | perses/plugins | [#1005](https://github.com/perses/plugins/pull/1005) | **yes** — merged 2026-12-11 |
+| PR 1b — Canvas graph model | `perses/graph-model-0` @ `e0f64704` | perses/plugins | [#1004](https://github.com/perses/plugins/pull/1004) | no — **open**, review required |
+| PR 1c — link resolution | `perses/link-resolver-2` @ `48d71f8a` | perses/plugins | — not opened (Task 11 Step 2) | no — blocked on PR 1a *released* (published `@perses-dev/plugin-system` with `useLinkResolver`) and on PRs 1b, 2, 3 landing |
+| PR 2 — GraphData/GraphQuery (spec) | `perses/graph-query-0` @ `5b604330` (`~/src/perses-spec`, fork `alanconway/perses-spec`) | perses/spec | [#149](https://github.com/perses/spec/pull/149) — open 2026-12-15 | no — checks green, awaiting review |
+| PR 2 — GraphData/GraphQuery (shared) | `perses/graph-query-0` @ `0d8ee5ec` (`~/src/perses-shared`) | perses/shared | — not opened | no — verified, not pushed |
+| PR 3a — Canvas GraphQuery source | `perses/graphquery-source-0` @ `f9a5473e` | perses/plugins | — not opened | no — implemented, blocked on PR 2 release |
+| PR 3b — Korrel8r plugins | `perses/korrel8r-0` @ `64e05e47` | perses/plugins | — not opened | no — implemented, blocked on PR 3a + PR 2 releases |
+
+## Branch stacks (for rebasing)
+
+Rebase each branch onto its base's *current* tip, in stack order (deepest first); when a base
+merges upstream, rebase its children onto `origin/main` (or the surviving tip) instead:
+
+```
+perses/plugins (~/src/perses-plugins)
+origin/main
+  └─ PR 1b  perses/graph-model-0        @ 22808fa2
+       ├─ PR 1c  perses/link-resolver-2      @ 48d71f8a   (off 1b's tip)
+       └─ PR 3a  perses/graphquery-source-0  @ f9a5473e   (off 1b)
+            └─ PR 3b  perses/korrel8r-0          @ 64e05e47   (off 3a)
+
+perses/spec (~/src/perses-spec)
+origin/main
+  └─ PR 2(spec)  perses/graph-query-0   @ 5b604330
+
+perses/shared (~/src/perses-shared)
+origin/main
+  ├─ PR 1a        perses/link-resolver-0 @ a2646d1e   (independent, not stacked)
+  └─ PR 2(shared) perses/graph-query-0   @ 0d8ee5ec   (needs spec release, not a git stack)
+```
+
+Obsolete (do not use): `perses/link-resolver-1` @ `7e672612` (superseded by
+`perses/link-resolver-2`), `perses+graph+icons` (superseded by the 2026-12-14 1b rebase onto
+`origin/main`, which now includes the merged icons commit `29810387`).
 
 Maintainer feedback (adrianSepiol, [comment 20315631](https://github.com/perses/perses/discussions/4814#discussioncomment-20315631)):
 PR 2 needs **perses/spec + perses/shared only** — no perses/perses backend changes, since the
@@ -101,7 +141,7 @@ Things that would make this a failure even if it shipped:
 
 ## Constraints
 
-- **No fabricated ids.** An identifier appears in the model only where it is naturally present or structurally required (node `id`, because edges refer to nodes). `LinkableItem` and `MenuItem` have no `id`; `GraphDataEdge.id` is optional. Anything a host needs to recognise an item goes in `attributes`. (Decision 2026-12-11; `LinkableItem.id` removed from perses/shared#497, `MenuItem.id` removed from the spec type and to be removed from Canvas.)
+- **No fabricated ids.** An identifier appears in the model only where it is naturally present or structurally required (node `id`, because edges refer to nodes). `LinkableItem` and `GraphMenuItem` have no `id`; `GraphDataEdge.id` is optional. Anything a host needs to recognise an item goes in `attributes`. (Decision 2026-12-11; `LinkableItem.id` removed from perses/shared#497, `MenuItem.id` removed from the spec type and to be removed from Canvas.)
 
 - **Three upstream repositories are involved**:
   - `github.com/perses/spec` — `@perses-dev/spec`: `QueryType` map, data contracts
@@ -216,25 +256,25 @@ needs them, PR 3 populates them, and 1c later hands them to the resolver.
 Node decorations, menus and layout (as implemented in `~/src/perses-plugins/canvas/src/model.ts`):
 
 ```ts
-type Status = 'ok' | 'info' | 'warning' | 'error';
+type GraphStatus = 'ok' | 'info' | 'warning' | 'error';
 
-interface Badge {
+interface GraphBadge {
   text: string;            // e.g. "17" or "3/17"
-  status?: Status;     // colour; default neutral. Order in the array is the display order.
+  status?: GraphStatus;     // colour; default neutral. Order in the array is the display order.
 }
 
 interface NodeSpec {
   // ...existing fields
-  badges?: Badge[];
-  status?: Status;     // severity reported by the data; non-ok adds a glyph on the node
+  badges?: GraphBadge[];
+  status?: GraphStatus;     // severity reported by the data; non-ok adds a glyph on the node
   tooltip?: string;        // plain text
-  menu?: Menu;             // { title?: string; items: MenuItem[] }
+  menu?: GraphMenu;             // { title?: string; items: GraphMenuItem[] }
   attributes?: Record<string, unknown>;   // never rendered; handed to the link resolver
 }
 
-interface MenuItem {
+interface GraphMenuItem {
   label: string;
-  badges?: Badge[];
+  badges?: GraphBadge[];
   url?: string;            // opened in a new tab; variables interpolated
   attributes?: Record<string, unknown>;   // passed to the link resolver
 }
@@ -251,7 +291,7 @@ interface GraphLayoutSpec { kind: GraphLayoutKind }   // CanvasSpec.layout
 ```
 
 Deliberately **not** in the model (removed during implementation as presentation or without a
-consumer): `emphasis`, `disabled`/`disabledReason`, `Badge.position`, `MenuItem.description`, edge
+consumer): `emphasis`, `disabled`/`disabledReason`, `GraphBadge.position`, `GraphMenuItem.description`, edge
 `status`, and a separate layout `direction` (it is folded into `kind`). Consequences:
 
 - An unavailable item is expressed as a node with no `menu`, no resolvable link, and a `tooltip`
@@ -303,10 +343,10 @@ interface GraphDataNode {
   id: string;
   label?: string;
   icon?: string;            // Canvas icon-registry name; the source maps its own classes to icons
-  status?: Status;
-  badges?: Badge[];
+  status?: GraphStatus;
+  badges?: GraphBadge[];
   tooltip?: string;
-  menu?: Menu;
+  menu?: GraphMenu;
   url?: string;             // link opened on click when the host resolver does not provide one
   attributes?: Record<string, unknown>;   // not rendered; passed to the link resolver
 }
@@ -331,7 +371,7 @@ applies: a resolver URL wins over the data-supplied `url`, and both are sanitize
 kept so a source can choose its own icon per node (Korrel8r maps each class to one); there is
 no separate `category` field. `layout` is panel config, not data. Neither nodes nor edges
 carry a `value`; edges also carry no `url`, `status` or `bidirectional` until a source needs
-them (edge linking was descoped in 1c). `Badge`, `MenuItem` and `Status` move to `perses/spec`
+them (edge linking was descoped in 1c). `GraphBadge`, `GraphMenuItem` and `GraphStatus` move to `perses/spec`
 with the data type and Canvas imports them.
 
 plus `QueryType.GraphQuery: GraphData` and `isValidQueryPluginType`.
@@ -405,7 +445,7 @@ implemented in `~/src/perses-plugins`: 1b is open (perses/plugins#1004); its loc
 perses/plugins#1005, merged) — commit is now `22808fa2` (was the squashed `e0f64704`); 1c
 (`perses/link-resolver-1` @ `7e672612`) needs a rebase onto `22808fa2` and Task 11
 (`.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`). PR 2 is implemented on both sides (spec:
-`~/src/perses-spec` `perses/graph-query-0` @ `765487d`, gate verified, not pushed; shared:
+`~/src/perses-spec` `perses/graph-query-0` @ `5b604330`, gate verified, not pushed; shared:
 `~/src/perses-shared` `perses/graph-query-0` @ `0d8ee5ec`, verified, not pushed — spec bump
 pending release). PR 3 was split into PR 3a (Canvas `GraphQuery` source) and PR 3b (Korrel8r
 plugins) after a builder check found the Canvas-side mapping was unscoped work, not a one-line

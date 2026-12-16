@@ -16,16 +16,16 @@
 | perses/shared | #249 (merged 2026-08-25) | `plugin-system/src/model/json-queries.ts` (`JsonQueryPlugin`, `JsonQueryContext`) + export in `model/index.ts` + `SupportedPlugins.JsonQuery` in `model/plugins.ts`; `runtime/json-queries.ts` (`useJsonQueries`, `JsonQueryDefinition`) + export in `runtime/index.ts`; `DataQueriesProvider.tsx` (filter by kind, results, `refetchAll`, merged results, memo deps); `DataQueriesProvider.test.tsx` (mock + test); `test/mock-data.ts` (`MOCK_JSON_DATA`); version bumps (`@perses-dev/spec` in package.json files, `PluginRuntime.tsx` module-federation shared version, `cue.mod/module.cue`, lockfile) |
 | perses/plugins | #770 (merged 2026-09-21) | new plugin; and the consuming panel (`table/src/Table.ts`: `supportedQueryTypes: ['TimeSeriesQuery', 'JsonQuery']`) — this is our PR 3 shape |
 
-The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, GraphData also brings `Status`, `Badge` and `MenuItem`.
+The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, GraphData also brings `GraphStatus`, `GraphBadge` and `GraphMenuItem`.
 
 ## Decisions to settle before coding
 
-- **No fabricated ids (decided 2026-12-11).** `MenuItem` has no `id`; `GraphDataEdge.id` is optional; only `GraphDataNode.id` is required (edges refer to it). Also removed `LinkableItem.id` from shared#497.
-- **`Status`, not `ItemStatus`** in spec ("Item" adds nothing). Canvas keeps `ItemStatus` until PR 3 switches it to the spec types.
+- **No fabricated ids (decided 2026-12-11).** `GraphMenuItem` has no `id`; `GraphDataEdge.id` is optional; only `GraphDataNode.id` is required (edges refer to it). Also removed `LinkableItem.id` from shared#497.
+- **`GraphStatus`, not `ItemStatus`** in spec ("Item" adds nothing). Canvas keeps `ItemStatus` until PR 3 switches it to the spec types.
 - **`url` added to `GraphDataNode`** (decided 2026-12-14, superseding the design doc's earlier exclusion of `url`): two linking styles are wanted — a source that can compute a URL at graph construction ships it in `url` (no host needed); URLs that need host context go through `attributes` + the link resolver. Canvas's existing precedence reconciles them (resolver wins, both sanitized). Edges carry no `url` (edge linking descoped in 1c).
 - **`kind` dropped from `GraphDataNode`** (decided 2026-12-11; Canvas derives the node shape from `icon`). **`GraphMetadata` extends `BaseMetadata` with an open index signature**, and `GraphData.metadata?: GraphMetadata` (as implemented 2026-12-11; follows the `JsonMetadata` precedent).
 
-- **`Badge`, `Menu`, `MenuItem`, `Status` move to spec** (design doc). Today Canvas defines them locally (PR 1b, perses/plugins#1004: `canvas/src/model.ts`). Spec's copies must be field-identical so Canvas can later import them. Do **not** change PR 1b while it is in review; switching Canvas to the spec types happens in PR 3.
+- **`GraphBadge`, `GraphMenu`, `GraphMenuItem`, `GraphStatus` move to spec** (design doc). Today Canvas defines them locally (PR 1b, perses/plugins#1004: `canvas/src/model.ts`). Spec's copies must be field-identical so Canvas can later import them. Do **not** change PR 1b while it is in review; switching Canvas to the spec types happens in PR 3.
 - **Shape drift check:** the posted RFC comment (discussion 4814, comment 20271404) still shows the *earlier* `GraphData` (`category`, `value`, `emphasis`, `disabled`, `bidirectional`, edge `status`). The design doc and PR 1b dropped those. Align the comment with the design doc (see Task 6) before PR 2 is opened, so reviewers see one shape.
 - **Kind name:** `GraphQuery` (follows `JsonQuery`). Query plugin interface method: `getGraphData`.
 - **Go side:** JsonData had no Go type; GraphData needs none either (only the Kind).
@@ -47,10 +47,10 @@ The spec change is deliberately tiny (data type + kind). Unlike JsonQuery, Graph
 - [x] Baseline on `main` (c6f3161): `make checkformat go-test cue-eval cue-test` pass; `make cue-gen` yields zero diff; `npm ci && npm run lint|type-check|test` pass (lint: 1 existing warning in `src/schema/panel.test.ts`). Full gate for Task 2: the above plus `make checkunused checkstyle` and `npm run format:check build`.
 - [x] `~/src/perses-shared`: new branch off `main` (not off `perses/link-resolver-0`, so PR 1a stays independent), e.g. `perses/graph-query-0`. — done: `perses/graph-query-0` off `main`@`8379b2b9`
 
-### Task 2: perses/spec — GraphData type and kind — **DONE 2026-12-11, rebased 2026-12-14** (branch `perses/graph-query-0`, commit `765487d` on `main`@`2054e4f`; **not yet pushed** — no fork remote yet, see Task 1)
+### Task 2: perses/spec — GraphData type and kind — **DONE 2026-12-11, rebased 2026-12-14** (branch `perses/graph-query-0`, commit `5b604330` on `main`@`2054e4f`; **not yet pushed** — no fork remote yet, see Task 1)
 **Files:** `ts/src/dashboard/query-type/graph-data.ts` (new), `.../index.ts`, `.../query.ts`, `go/plugin/plugin.go`, `cue/plugin/plugin_go_gen.cue` (generated).
-- [x] Define in `graph-data.ts` (shape from the design doc; copy `Status`/`Badge`/`MenuItem` field-for-field from `canvas/src/model.ts` in perses/plugins#1004):
-  `Status = 'ok' | 'info' | 'warning' | 'error'`; `Badge` (`text`, `status?`); `Menu` (`title?`, `items`); `MenuItem` (`label`, `badges?`, `url?`, `attributes?`); `GraphDataNode` (`id`, `label?`, `icon?`, `status?`, `badges?`, `tooltip?`, `menu?: Menu`, `attributes?`); `GraphDataEdge` (`id?`, `source`, `target`, `label?`, `tooltip?`, `attributes?`); `GraphData { nodes; edges; metadata? }` — decide on `metadata?: BaseMetadata` (other query data types carry it; see `base-metadata.ts`) and mirror what `TimeSeriesData`/`LogData` do.
+- [x] Define in `graph-data.ts` (shape from the design doc; copy `GraphStatus`/`GraphBadge`/`GraphMenuItem` field-for-field from `canvas/src/model.ts` in perses/plugins#1004):
+  `GraphStatus = 'ok' | 'info' | 'warning' | 'error'`; `GraphBadge` (`text`, `status?`); `GraphMenu` (`title?`, `items`); `GraphMenuItem` (`label`, `badges?`, `url?`, `attributes?`); `GraphDataNode` (`id`, `label?`, `icon?`, `status?`, `badges?`, `tooltip?`, `menu?: Menu`, `attributes?`); `GraphDataEdge` (`id?`, `source`, `target`, `label?`, `tooltip?`, `attributes?`); `GraphData { nodes; edges; metadata? }` — decide on `metadata?: BaseMetadata` (other query data types carry it; see `base-metadata.ts`) and mirror what `TimeSeriesData`/`LogData` do.
 - [x] Export from `index.ts`; add `GraphQuery: GraphData` to `QueryType` and `'GraphQuery'` to the `isValidQueryPluginType` list in `query.ts`.
 - [x] Go: `KindGraphQuery Kind = "GraphQuery"`, `KindMap`, `Kind.IsQuery()`; regenerate CUE.
 - [x] Tests: JsonQuery added none, so neither does GraphQuery (verified against the spec test layout).

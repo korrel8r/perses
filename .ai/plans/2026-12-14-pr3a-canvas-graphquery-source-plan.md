@@ -9,8 +9,8 @@ model and layout machinery, with zero Korrel8r (or other source) vocabulary.
 (verified field-by-field). A new pure function maps one to the other, producing the same
 `GeneratedGraph` shape `graphGeneration.ts` already builds from time series; `CanvasPanel` picks a
 `GraphQuery` result when present and feeds the mapped graph to the existing, source-agnostic
-`useGraphLayout`. Separately, Canvas's local `ItemStatus`/`Badge`/`Menu`/`MenuItem` are replaced by
-imports of `@perses-dev/spec`'s `Status`/`Badge`/`Menu`/`MenuItem` (same types, PR 2's name).
+`useGraphLayout`. Separately, Canvas's local `ItemStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem` are replaced by
+imports of `@perses-dev/spec`'s `GraphStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem` (same types, PR 2's name).
 
 **Tech Stack:** TypeScript, React, Vitest, `@perses-dev/spec`, `@perses-dev/plugin-system`.
 
@@ -22,9 +22,9 @@ implements); master design `.ai/plans/2026-12-09-graph-model-upstream-design.md`
 work off that tip, e.g. `perses/graphquery-source-0`, so 1b's open PR (#1004) is untouched). This
 repository (`korrel8r/perses`) is not modified.
 
-**Depends on:** PR 2 released, to import `GraphData`/`Status`/`Badge`/`Menu`/`MenuItem` for real.
+**Depends on:** PR 2 released, to import `GraphData`/`GraphStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem` for real.
 Development and testing happen now against a local tarball of `~/src/perses-spec`
-`perses/graph-query-0` @ `765487d` (`cd ts && npm pack --pack-destination /tmp`, then
+`perses/graph-query-0` @ `5b604330` (`cd ts && npm pack --pack-destination /tmp`, then
 `npm install -w canvas /tmp/perses-dev-spec-0.4.0-beta.1.tgz --no-save` from `~/src/perses-plugins`
 — same technique already used and verified for PR 2's shared side). **Do not commit any
 `package.json`/lockfile change from the tarball install** (`--no-save` leaves them untouched); run
@@ -55,7 +55,7 @@ now have no direct coverage. Not pushed; PR stays unopened pending PR 2's releas
   field name and type matches the `NodeSpec`/`EdgeSpec` field it maps to exactly.
 - Determinism: the mapping's output must be stable for the same `GraphData` input (no
   `Math.random()`/`Date.now()`; iterate `data.nodes`/`data.edges` in their given order).
-- The `ItemStatus`→`Status` switch is TypeScript-only; Canvas's Go SDK keeps its own local
+- The `ItemStatus`→`GraphStatus` switch is TypeScript-only; Canvas's Go SDK keeps its own local
   `ItemStatus` Go type (`canvas/sdk/go/canvas.go`) — no change there.
 - CUE/Go SDK: no change in this PR (`supportedQueryTypes` is a runtime-only plugin declaration, not
   a persisted `CanvasSpec` field — verified, no CUE/SDK file references it).
@@ -84,35 +84,35 @@ now have no direct coverage. Not pushed; PR stays unopened pending PR 2's releas
 ### Task 1: Switch Canvas's local status/badge/menu types to `@perses-dev/spec`'s
 
 **Files:**
-- Modify: `canvas/src/model.ts` (delete `ItemStatus`, `Badge`, `MenuItem`, `Menu` type definitions;
-  import `Status`, `Badge`, `Menu`, `MenuItem` from `@perses-dev/spec`; change the two `status?:
+- Modify: `canvas/src/model.ts` (delete `ItemStatus`, `GraphBadge`, `GraphMenuItem`, `GraphMenu` type definitions;
+  import `GraphStatus`, `GraphBadge`, `GraphMenu`, `GraphMenuItem` from `@perses-dev/spec`; change the two `status?:
   ItemStatus` field types on `NodeSpec`/`EdgeSpec`'s shared status to `status?: Status`)
 - Modify: `canvas/src/hooks/useCanvasTheme.ts` (`Record<ItemStatus, string>` → `Record<Status, string>`,
   update the import)
 - Modify: `canvas/src/utils/badgePlacement.ts` (`Partial<Record<ItemStatus, string>>` and
-  `glyph?: ItemStatus` → `Status`, update the import)
+  `glyph?: ItemStatus` → `GraphStatus`, update the import)
 
 **Interfaces:**
-- Consumes: `Status`, `Badge`, `Menu`, `MenuItem` exported from `@perses-dev/spec` (fields:
-  `Status = 'ok'|'info'|'warning'|'error'`; `Badge { text: string; status?: Status }`; `MenuItem {
-  label: string; badges?: Badge[]; url?: string; attributes?: Record<string, unknown> }`; `Menu {
-  title?: string; items: MenuItem[] }`).
-- Produces: `canvas/src/model.ts` re-exports `Status`, `Badge`, `Menu`, `MenuItem` (so the rest of
-  `canvas/src` keeps importing them from `../model` unchanged) — add `export type { Status, Badge,
-  Menu, MenuItem } from '@perses-dev/spec';` alongside the import.
+- Consumes: `GraphStatus`, `GraphBadge`, `GraphMenu`, `GraphMenuItem` exported from `@perses-dev/spec` (fields:
+  `GraphStatus = 'ok'|'info'|'warning'|'error'`; `Badge { text: string; status?: Status }`; `MenuItem {
+  label: string; badges?: GraphBadge[]; url?: string; attributes?: Record<string, unknown> }`; `GraphMenu {
+  title?: string; items: GraphMenuItem[] }`).
+- Produces: `canvas/src/model.ts` re-exports `GraphStatus`, `GraphBadge`, `GraphMenu`, `GraphMenuItem` (so the rest of
+  `canvas/src` keeps importing them from `../model` unchanged) — add `export type { GraphStatus, GraphBadge,
+  GraphMenu, GraphMenuItem } from '@perses-dev/spec';` alongside the import.
 
 - [ ] **Step 1: Confirm the RED state — the new types do not exist yet in the pinned dependency**
 
 Run: `grep -n "'@perses-dev/spec'" canvas/package.json` (expect `"@perses-dev/spec": "^0.4.0-beta.1"`,
 the pre-`GraphData` version) then `npm run type-check -w canvas` with a scratch one-line addition
-`import type { Status } from '@perses-dev/spec';` temporarily appended to `model.ts`.
-Expected: FAIL — `Module '"@perses-dev/spec"' has no exported member 'Status'`. Remove the scratch
+`import type { GraphStatus } from '@perses-dev/spec';` temporarily appended to `model.ts`.
+Expected: FAIL — `Module '"@perses-dev/spec"' has no exported member 'GraphStatus'`. Remove the scratch
 line once confirmed.
 
 - [ ] **Step 2: Install the local `GraphData`-bearing spec tarball**
 
 From `~/src/perses-spec/ts`: `npm pack --pack-destination /tmp` (branch `perses/graph-query-0` @
-`765487d`). From `~/src/perses-plugins`: `npm install -w canvas /tmp/perses-dev-spec-0.4.0-beta.1.tgz
+`5b604330`). From `~/src/perses-plugins`: `npm install -w canvas /tmp/perses-dev-spec-0.4.0-beta.1.tgz
 --no-save`.
 Run: `git status --short` — expect no changes to `canvas/package.json` or the root lockfile.
 
@@ -131,7 +131,7 @@ assertions should need to change).
 ```bash
 cd ~/src/perses-plugins
 git add canvas/src/model.ts canvas/src/hooks/useCanvasTheme.ts canvas/src/utils/badgePlacement.ts
-git commit -s -m "refactor(canvas): import Status/Badge/Menu/MenuItem from @perses-dev/spec"
+git commit -s -m "refactor(canvas): import GraphStatus/GraphBadge/GraphMenu/GraphMenuItem from @perses-dev/spec"
 ```
 
 ---

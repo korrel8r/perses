@@ -18,7 +18,7 @@ Attempted the rebase of `perses/link-resolver-1` (`7e672612`) onto 1b's current 
 after the icons merge): **not clean, and the conflict is semantic, not mechanical.** 1b's model moved
 on further than the old "no-ids"/"copyText→url" notes below anticipated:
 
-- `ItemMenu.tsx` **already renders a `url`-bearing `MenuItem` as a real `<a href>` itself**, with no
+- `ItemMenu.tsx` **already renders a `url`-bearing `GraphMenuItem` as a real `<a href>` itself**, with no
   `hrefFor` callback prop at all — the caller (`PanelNodeLayer`) resolves+sanitizes each item's `url`
   before handing the menu its items. There is no copy-to-clipboard anywhere in 1b (confirms the
   earlier "drop copy-to-clipboard entirely" decision is already upstream, not something 1c needs to

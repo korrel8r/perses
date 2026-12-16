@@ -18,7 +18,7 @@ for 3a's Canvas to render. Both PRs live in `perses/plugins`; 3a merges first.
 has anything to attach to), and PR 2 (`GraphData`/`GraphQuery` in `perses/spec` + `perses/shared`)
 being released, before PR 3b can bump its real dependency and open. Neither blocks *building and
 testing* this PR now: development happens in `~/src/perses-plugins`, against local tarballs of the
-PR 2 branches (`~/src/perses-spec` `perses/graph-query-0` @ `765487d`, `~/src/perses-shared`
+PR 2 branches (`~/src/perses-spec` `perses/graph-query-0` @ `5b604330`, `~/src/perses-shared`
 `perses/graph-query-0` @ `0d8ee5ec`) and the rebased PR 1b/3a branch (`perses/graph-model-0` @
 `22808fa2`, on `origin/main`) — the same technique already used to verify PR 2's shared side.
 `getGraphData` can also be exercised against the live snoflake cluster through the `mcp__korrel8r`
@@ -64,7 +64,7 @@ surfaces while PR 2 can still be revised cheaply.
 ## Non-goals
 
 - **Copy-to-clipboard on query menu entries.** Decided 2026-12-14: dropped entirely. A menu entry's
-  only behaviour is following its `url` (authored or host-resolved); `MenuItem` has no callback slot
+  only behaviour is following its `url` (authored or host-resolved); `GraphMenuItem` has no callback slot
   and none is added.
 - **`unavailableReason`.** Confirmed unused in this repository today — `toTopologyGraph.ts` never
   sets it. Nothing to port; the field simply does not exist in `GraphData`.
@@ -176,7 +176,7 @@ One Korrel8r REST graph → one `GraphData`. Table, by spec rule:
 | 18 | n/a (renderer looks up `nodeIcon(id)` itself) | `icon`: exact-class → versionless-k8s → domain → *no icon* (Canvas draws a plain box; no generic "cluster" fallback icon exists in Canvas's registry, and none is needed — see "Icon mapping") |
 | 17 | `highestQueryCount/count` (highest per-query count over the node's own total `count`) | **deviation, decided 2026-12-15, refined 2026-12-15:** `getGraphData` stably sorts each node's `queries` by count descending (ties keep Korrel8r's original relative order) **once**, and that one sorted array drives the badge, `attributes`, and the menu — not Korrel8r's own ordering, which is not a documented contract. The count badge is `String(sorted[0].count)` for one query, or `` `${sorted[0].count}/${sum of all queries' counts}` `` for more than one; `node.count` itself is not used. |
 | 19 | `queries[].statuses[]` severity classification | per-query severity → `badge`s; worst severity across all queries → node `status` |
-| 19 | n/a | `menu` title = node id (today's menu header); one `MenuItem` per **sorted** query, `label` = query string, `badges` = count + status chips, `url` = unset here (left for the host resolver via `attributes`), `attributes` = `{ query, class }` — the menu's top entry is always `sorted[0]`, the same query the node's own badge/`attributes` use |
+| 19 | n/a | `menu` title = node id (today's menu header); one `GraphMenuItem` per **sorted** query, `label` = query string, `badges` = count + status chips, `url` = unset here (left for the host resolver via `attributes`), `attributes` = `{ query, class }` — the menu's top entry is always `sorted[0]`, the same query the node's own badge/`attributes` use |
 | 25 | clicking a node (no menu) invokes `onNodeClick` | clicking a node is equivalent to clicking its **highest-count query** (`sorted[0]`, decided 2026-12-15): `GraphDataNode.attributes` carries that query, so the node is directly clickable through the host resolver without opening the menu, and it is also the menu's top entry |
 | 20 | `localStorage`-persisted layout direction | dropped (master design, PR 1b: layout direction is transient session state, not data) |
 | 25–26 | click opens menu; copy button | menu only, no copy (Non-goals) |
@@ -194,9 +194,11 @@ at `29810387`) already covers almost everything `nodeIcon.ts` needs — `ChartGa
 (`k8s:Node`), `FolderOutline` (`k8s:Namespace`), `ContentDuplicate` (`k8s:ReplicaSet`),
 `FileLockOutline` (`k8s:Secret`), `History` (`k8s:CronJob`), `CubeOutline`/`Server` (pods/workloads),
 `Kubernetes` (the `k8s` domain), `Network`/`NetworkOutline` (netflow). The exact-name mapping table
-(including the handful of classes without an obvious match, e.g. `k8s:Event`, `k8s:Endpoints`,
-`k8s:Service`) is left to the builder — it is a lookup table, not a design decision, and a
-close-enough icon is not a user-facing regression worth blocking on.
+is a lookup table, not a design decision. Resolved 2026-12-16 (after PR 2 renamed the spec types):
+the mapping covers every class the old panel had plus `k8s:Job`, rbac, `NetworkPolicy`, CRD and
+kubevirt VM/VMI; five icons were added to the Canvas registry in PR 3a
+(`Briefcase`, `RecordCircleOutline`, `FormatListChecks`, `DotsHexagon`, `HexagonMultipleOutline`).
+The final table lives in the PR 3b plan's Task 4.
 
 ### Attributes on nodes and edges (resolved 2026-12-14, refined 2026-12-15 twice)
 
@@ -212,7 +214,7 @@ the node's click target, its badge's numerator, and the menu's top entry agree b
 regardless of what order the server happens to return. This restores rule 25's
 direct-click-a-node path (today's `onNodeClick`) without going through the menu.
 `GraphDataEdge.attributes = { source, target, ruleNames }` (unchanged — a merged edge still has no
-single representative rule). `MenuItem.attributes = { query, class }` carries each entry's own query,
+single representative rule). `GraphMenuItem.attributes = { query, class }` carries each entry's own query,
 unchanged, now in sorted order.
 
 ### Unconfigured query (resolved 2026-12-14, builder call)

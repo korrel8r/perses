@@ -41,6 +41,7 @@
 - TypeScript/React plugin, Perses schemas in CUE (`korrel8r/cue.mod/`), and a Go Dashboard-as-Code SDK (`korrel8r/go.mod`). Root tooling files are copies of perses/plugins and are not edited here.
 - Perses dependency versions follow perses/plugins (`^0.56.0-beta.4` for `@perses-dev/*`); do not bump them independently. `percli` must match the Perses server.
 - Panel callback functions must never be persisted in the panel spec (dashboard JSON).
+- Upstream PRs in the plugins stack must add exactly one commit each: each PR branch (perses/plugins PRs 1b, 1c, 3a, 3b) carries its ancestors' commits plus exactly one commit of its own, amended in place when it changes. Never add follow-up commits to a PR branch.
 - Demo tooling is deliberately insecure (user's `oc` token in a Perses Secret, `insecureSkipVerify`, unauthenticated Perses). Tokens must never appear on a command line, in files, or in logs; response bodies from the preflight are never printed. None of this may be reused for production.
 
 ## Planned Changes
