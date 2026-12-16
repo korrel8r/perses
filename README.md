@@ -1,25 +1,18 @@
 # Korrel8r Perses plugin
 
-> **⚠ Obsolete — superseded by upstream work.** This repository was a prototype Korrel8r
-> Perses plugin (datasource + graph panel). Its functionality has been rewritten as proper
-> upstream contributions:
+> **⚠ Obsolete — superseded by upstream work.** This repository was a prototype Korrel8r Perses plugin (datasource + graph panel). Its functionality has been rewritten as proper upstream contributions:
 >
-> | Upstream | Contents | Tracking |
-> |---|---|---|
-> | [perses/spec](https://github.com/perses/spec) | `GraphData` query type | [#149](https://github.com/perses/spec/pull/149) |
-> | [perses/shared](https://github.com/perses/shared) | Link resolver API; `GraphQuery` plugin support | [#497](https://github.com/perses/shared/pull/497) |
+> | Upstream                                            | Contents                                                                              | Tracking                                                                                     |
+> |-----------------------------------------------------|---------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+> | [perses/spec](https://github.com/perses/spec)       | `GraphData` query type                                                                | [#149](https://github.com/perses/spec/pull/149)                                              |
+> | [perses/shared](https://github.com/perses/shared)   | Link resolver API; `GraphQuery` plugin support                                        | [#497](https://github.com/perses/shared/pull/497)                                            |
 > | [perses/plugins](https://github.com/perses/plugins) | Canvas graph features, `GraphQuery` source, Korrel8r datasource + graph query plugins | [#1004](https://github.com/perses/plugins/pull/1004) and PRs 1c, 3a, 3b (stacked, in review) |
 >
-> Once those merge and release, use the upstream plugins instead of this repository. See
-> [this discussion](https://github.com/perses/perses/discussions/4814) for background, and
-> `.ai/plans/2026-12-09-graph-model-upstream-design.md` in this repo for the full plan and PR
-> status. The repository is kept for reference and for the live demo below.
+> Once those merge and release, use the upstream plugins instead of this repository. See [this discussion](https://github.com/perses/perses/discussions/4814) for background, and `.ai/plans/2026-12-09-graph-model-upstream-design.md` in this repo for the full plan and PR status. The repository is kept for reference and for the live demo below.
 
-Explore Korrel8r's related resources and observability signals in an interactive Perses graph. 
+Explore Korrel8r's related resources and observability signals in an interactive Perses graph.
 
-This repository is a prototype **Korrel8r perses plugin** including a datasource and a graph panel.
-The goal is to refactor and contribute to [perses/plugins](https://github.com/perses/plugins).
-See [this discussion](https://github.com/perses/perses/discussions/4814) for more.
+This repository is a prototype **Korrel8r perses plugin** including a datasource and a graph panel. The goal is to refactor and contribute to [perses/plugins](https://github.com/perses/plugins). See [this discussion](https://github.com/perses/perses/discussions/4814) for more.
 
 ## Layout
 
@@ -49,8 +42,7 @@ export KORREL8R_URL=https://<korrel8r-host>:<korrel8r-port> # Korrel8r base URL,
 ./scripts/run-demo.sh
 ```
 
-The demo starts a local Perses server (the container image is set by `PERSES_IMAGE`, default `persesdev/perses:main-latest`) and registers the plugin with `percli plugin start`.
-The graph starts with the neighborhood of all ConfigMaps.
+The demo starts a local Perses server (the container image is set by `PERSES_IMAGE`, default `persesdev/perses:main-latest`) and registers the plugin with `percli plugin start`. The graph starts with the neighborhood of all ConfigMaps.
 
 To try another query, select dashboard **Edit** → panel **pencil** → **Query**; choose **Neighbors** or **Goals**, then **Apply** and **Save**. The graph uses the dashboard time range. Expand **JSON response** to inspect the data, or use the adjacent copy button to copy it for pasting elsewhere. Node, edge, and query clicks open a demo dialog that may contain sensitive data.
 
