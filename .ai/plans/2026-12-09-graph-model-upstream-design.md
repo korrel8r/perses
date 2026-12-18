@@ -1,36 +1,42 @@
 # Design: generic graph model, panel, query type, and Korrel8r datasource (upstream)
 
 Date: 2026-12-09
-Status: in progress (last synced 2026-12-16). **PR 1a open: perses/shared#497**
+Status: in progress (last synced 2026-12-17). **PR 1a open: perses/shared#497**
 (branch `alanconway:perses/link-resolver-0` @ `a2646d1e`; checks passing, 1 approval, awaiting
-merge/release). **PR 1b open: perses/plugins#1004** (branch `perses/graph-model-0` @ `e0f64704`,
-squashed to a single commit 2026-12-14; checks passing, review required; `LinkableItem.id` removed
+merge/release). **PR 1b open: perses/plugins#1004** (branch `perses/graph-model-0` @ `946d9f3c`,
+rebased 2026-12-17 onto `main`@`928c1a9f` — conflicts resolved: main's #926 URL-scheme docs kept,
+`#menuItem.url` aligned to `common.#linkURL` per #926, CUE reformatted; checks re-verified
+2026-12-17; `LinkableItem.id` removed
 2026-12-11); **icons PR perses/plugins#1005 MERGED** 2026-12-11. PR 1b work is complete
 (model, schema, SDK, decorations, tooltips, menu, edge labels, layered layout, docs, checks;
 Playwright e2e deferred by decision — 1b never created the e2e canvas dashboard; details retired
 with `2026-12-09-pr1b-canvas-graph-model.md`). PR 1c is implemented
-(`~/src/perses-plugins` branch `perses/link-resolver-2` @ `48d71f8a`, off 1b's tip `22808fa2`; canvas
+(`~/src/perses-plugins` branch `perses/link-resolver-2` @ `733fb681`, rebased 2026-12-17 onto 1b's new tip `946d9f3c`; canvas
 suite 358/358, checks clean) — the only remaining work is Task 11 Step 2 (open the PR), blocked on a
 *released* PR 1a (published `@perses-dev/plugin-system` with `useLinkResolver`) and on PRs
-1b, 2, 3 landing first; the old branch `perses/link-resolver-1` @ `7e672612` is obsolete. PR 2 spec side is implemented
-(`~/src/perses-spec` branch `perses/graph-query-0` @ `5b604330`, rebased on `main`@`2054e4f`;
-pushed 2026-12-15, PR opened: perses/spec#149; full gate re-verified 2026-12-15 before pushing; fork is `alanconway/perses-spec` (the name `alanconway/spec` is taken by a redirect to an unrelated old fork, so the fork was created as `alanconway/perses-spec`; remote `alanconway` in `~/src/perses-spec` points there); shared side is implemented
+1b, 2, 3 landing first; the old branch `perses/link-resolver-1` @ `7e672612` is obsolete. PR 2 spec side is **MERGED**:
+perses/spec#149 landed 2026-12-17 as `d393898` (rebase merge onto `main`; content identical to our
+`5b604330` — verified by empty diff; the local branch `perses/graph-query-0` in `~/src/perses-spec`
+is at the merge commit and can be deleted; fork is `alanconway/perses-spec`, remote `alanconway`
+points there). **No spec release contains #149 yet** (latest v0.4.0-beta.2, 2026-12-15, predates the
+merge). Shared side is implemented
 (`~/src/perses-shared` branch `perses/graph-query-0` @ `0d8ee5ec`, verified, not pushed; spec version
-bump pending a spec release) — plan:
+bump pending the next spec release after v0.4.0-beta.2) — plan:
 `.ai/plans/2026-12-11-pr2-graph-query.md`. PR 3 not started; RFC posted to perses/perses #4814.
 
-## PR status table (synced 2026-12-15)
+## PR status table (synced 2026-12-17)
 
-| Plan | Branch | Repo | PR | Accepted |
-|------|--------|------|----|----------|
-| PR 1a — link resolver API | `alanconway:perses/link-resolver-0` @ `a2646d1e` | perses/shared | [#497](https://github.com/perses/shared/pull/497) | no — **open**, checks passing, 1 approval |
-| PR 1b (icons) | `perses/new-icons-0` | perses/plugins | [#1005](https://github.com/perses/plugins/pull/1005) | **yes** — merged 2026-12-11 |
-| PR 1b — Canvas graph model | `perses/graph-model-0` @ `e0f64704` | perses/plugins | [#1004](https://github.com/perses/plugins/pull/1004) | no — **open**, review required |
-| PR 1c — link resolution | `perses/link-resolver-2` @ `48d71f8a` | perses/plugins | — not opened (Task 11 Step 2) | no — blocked on PR 1a *released* (published `@perses-dev/plugin-system` with `useLinkResolver`) and on PRs 1b, 2, 3 landing |
-| PR 2 — GraphData/GraphQuery (spec) | `perses/graph-query-0` @ `5b604330` (`~/src/perses-spec`, fork `alanconway/perses-spec`) | perses/spec | [#149](https://github.com/perses/spec/pull/149) — open 2026-12-15 | no — checks green, awaiting review |
-| PR 2 — GraphData/GraphQuery (shared) | `perses/graph-query-0` @ `0d8ee5ec` (`~/src/perses-shared`) | perses/shared | — not opened | no — verified, not pushed |
-| PR 3a — Canvas GraphQuery source | `perses/graphquery-source-0` @ `f9a5473e` | perses/plugins | — not opened | no — implemented, blocked on PR 2 release |
-| PR 3b — Korrel8r plugins | `perses/korrel8r-0` @ `64e05e47` | perses/plugins | — not opened | no — implemented, blocked on PR 3a + PR 2 releases |
+| Plan | Branch | Repo | PR | Status |
+|------|--------|------|----|--------|
+| PR 1a — link resolver API | `link-resolver-0` @ `a2646d1e` | shared | [#497](https://github.com/perses/shared/pull/497) | **open** — checks passing, 1 approval |
+| PR 1b (icons) | — | plugins | [#1005](https://github.com/perses/plugins/pull/1005) | **merged** 2026-12-11 |
+| PR 1b — Canvas graph model | `graph-model-0` @ `946d9f3c` | plugins | [#1004](https://github.com/perses/plugins/pull/1004) | **open** — review required |
+| PR 1c — link resolution | `link-resolver-2` @ `733fb681` | plugins | — | **ready**, not opened — blocked on 1a released + 1b/2/3 merged |
+| PR 2 — GraphData/GraphQuery (spec) | — | spec | [#149](https://github.com/perses/spec/pull/149) | **merged** 2026-12-17, not yet in a release |
+| PR 2 — GraphData/GraphQuery (shared) | `graph-query-0` @ `0d8ee5ec` | shared | — | **ready**, not pushed — blocked on a spec release containing #149 |
+| PR 3a — Canvas GraphQuery source | `graphquery-source-0` @ `333bfa29` | plugins | — | **ready**, not opened — blocked on PR 2 release |
+| PR 3b — Korrel8r plugins | `korrel8r-0` @ `00a3c46a` | plugins | — | **ready**, not opened — blocked on 3a merged + PR 2 release |
+| PR 4 — viewer layout control | — | plugins | — | **not started** — after PR 1b merges (design: Toolbar note below) |
 
 ## Branch stacks (for rebasing)
 
@@ -40,14 +46,13 @@ merges upstream, rebase its children onto `origin/main` (or the surviving tip) i
 ```
 perses/plugins (~/src/perses-plugins)
 origin/main
-  └─ PR 1b  perses/graph-model-0        @ 22808fa2
-       ├─ PR 1c  perses/link-resolver-2      @ 48d71f8a   (off 1b's tip)
-       └─ PR 3a  perses/graphquery-source-0  @ f9a5473e   (off 1b)
-            └─ PR 3b  perses/korrel8r-0          @ 64e05e47   (off 3a)
+  └─ PR 1b  perses/graph-model-0        @ 946d9f3c   (rebased 2026-12-17)
+       ├─ PR 1c  perses/link-resolver-2      @ 733fb681   (rebased 2026-12-17 onto 946d9f3c)
+       └─ PR 3a  perses/graphquery-source-0  @ 333bfa29   (rebased 2026-12-17 onto 946d9f3c)
+            └─ PR 3b  perses/korrel8r-0          @ 00a3c46a   (rebased 2026-12-17 onto 333bfa29)
 
 perses/spec (~/src/perses-spec)
-origin/main
-  └─ PR 2(spec)  perses/graph-query-0   @ 5b604330
+origin/main  (PR 2(spec) merged as d393898; branch perses/graph-query-0 deletable)
 
 perses/shared (~/src/perses-shared)
 origin/main
@@ -320,8 +325,17 @@ Interaction (full end state, after 1c; until then, items fall back to authored `
 - No callback/event dispatch: `ItemAction`/`executeAction` is authored configuration, not
   data-supplied menu entries, and stays out of scope.
 
-Toolbar: `ZoomControls` gains a direction toggle for layered kinds. It is transient session state;
-`layout.kind` is the persisted default. The prototype's `localStorage` persistence is dropped.
+Toolbar: `ZoomControls` gains a layout selector (a menu: *Default / Force / Top down / Left to
+right*). It is transient session state (ephemeral, resets on reload, like zoom/pan);
+`layout.kind` is the persisted default and the *Default* entry means the author's setting. The
+prototype's `localStorage` persistence is dropped. **Descoped from 1b (2026-12-16):** shipped as
+**PR 4 — viewer-facing layout control** (renamed from 1d: basics first, improvements last), started only after 1b merges (decision: don't expand the
+open, in-review PR). Design: a `useState<GraphLayoutKind | undefined>` in `CanvasPanel` overrides
+`spec.layout.kind` via a new optional `useGraphLayout` parameter (`layoutKind = override ??
+spec.layout?.kind ?? (generated ? 'force' : undefined)`; the existing cache key already restores
+positions when switching back); a layout button in the `ZoomControls` overlay opens the menu;
+shown in the read-only panel for both generated and manual graphs (reversible via *Default*);
+nothing is written to the dashboard spec.
 
 PR 1b also carries the CUE schema, Go SDK, docs, unit tests, Playwright coverage for the context
 menu, and a fixture shaped like a real correlation graph (generic names) exercising badges,
@@ -430,6 +444,7 @@ on it.
 | 3b | `perses/plugins` | Korrel8r datasource + query plugin | 3a merged; 2 released |
 | 1a | `perses/shared` | `LinkableItem`, `LinkResolver`, `LinkResolverProvider`, `useLinkResolver` | — (open anytime; cross-linked from PR 3) |
 | 1c | `perses/plugins` | Canvas link resolution: `itemLinks.ts` + wiring, sanitizer/precedence tests, Task 9c fixture/link tests and docs update; e2e additions negative-only | 1a released |
+| 4 | `perses/plugins` | Viewer-facing layout control: menu in the `ZoomControls` overlay overriding `layout.kind` at runtime (see Toolbar note above) | 1b merged |
 
 Link resolution (1a + 1c) is deliberately **last**: nothing submits, renders or tests differently
 without it — items simply are not clickable yet, authored `url`s keep working — so PRs 2 and 3
@@ -438,16 +453,25 @@ without it — items simply are not clickable yet, authored `url`s keep working 
 PR 3b ships `attributes` nothing consumes until 1c, so PR 3b cross-links 1a/1c and the RFC still
 discusses the resolver early even though its code lands last.
 
-Progress (synced 2026-12-14): RFC posted (discussion 4814, [comment 20271404](https://github.com/perses/perses/discussions/4814#discussioncomment-20271404),
+Progress (synced 2026-12-17): RFC posted (discussion 4814, [comment 20271404](https://github.com/perses/perses/discussions/4814#discussioncomment-20271404),
 updated per maintainer feedback). PR 1a is open (perses/shared#497, 1 approval). PRs 1b/1c are
 implemented in `~/src/perses-plugins`: 1b is open (perses/plugins#1004); its local branch
 `perses/graph-model-0` was rebased 2026-12-14 onto `origin/main` (which now has the icons PR,
-perses/plugins#1005, merged) — commit is now `22808fa2` (was the squashed `e0f64704`); 1c
-(`perses/link-resolver-1` @ `7e672612`) needs a rebase onto `22808fa2` and Task 11
-(`.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`). PR 2 is implemented on both sides (spec:
-`~/src/perses-spec` `perses/graph-query-0` @ `5b604330`, gate verified, not pushed; shared:
+perses/plugins#1005, merged) — commit is now `22808fa2` (was the squashed `e0f64704`) — and again
+2026-12-17 onto `main`@`928c1a9f` → `946d9f3c` (conflicts: CUE fmt alignment, main's #926 URL docs;
+`#menuItem.url` aligned to `common.#linkURL`); 1c/3a/3b still sit on the pre-rebase tip `22808fa2`
+and need rebasing onto `946d9f3c` — done 2026-12-17: 1c → `733fb681`, 3a → `333bfa29`, 3b →
+`00a3c46a` (on 3a), all rebased cleanly and re-verified (1c canvas 361/361; 3a canvas 342/342;
+3b canvas 342/342 + korrel8r 160 pass/3 skip; lint/type-check/CUE format clean; local-only, not
+pushed — PRs not yet opened). The local demo branch `local/korrel8r-demo` was rebuilt 2026-12-17
+from the new stack: `00a3c46a` + merge of `perses/link-resolver-2` `733fb681` + cherry-pick of the
+start-badge commit (`9ccae838`); the rename and k8s-icons commits were already folded into the
+stack; verified canvas 367/367, korrel8r 160 pass/3 skip (1c: Task 11
+`.ai/plans/2026-12-09-pr1c-canvas-link-resolution.md`). PR 2 spec side is **merged**
+(perses/spec#149, merged 2026-12-17 as `d393898`; content = our `5b604330`; not yet in a release —
+latest v0.4.0-beta.2 predates it); shared side:
 `~/src/perses-shared` `perses/graph-query-0` @ `0d8ee5ec`, verified, not pushed — spec bump
-pending release). PR 3 was split into PR 3a (Canvas `GraphQuery` source) and PR 3b (Korrel8r
+pending the next spec release). PR 3 was split into PR 3a (Canvas `GraphQuery` source) and PR 3b (Korrel8r
 plugins) after a builder check found the Canvas-side mapping was unscoped work, not a one-line
 change; both are designed (`.ai/plans/2026-12-14-pr3a-canvas-graphquery-source-design.md`,
 `.ai/plans/2026-12-14-pr3b-korrel8r-plugins-design.md`), awaiting approval, not yet built.

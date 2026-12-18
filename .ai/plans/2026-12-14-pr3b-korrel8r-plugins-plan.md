@@ -26,7 +26,7 @@ path in this plan is under `~/src/perses-plugins/korrel8r/` unless stated otherw
 
 **Depends on:** PR 3a complete (Canvas must render a `GraphQuery` result) and PR 2 released, for the
 real dependency. Development and testing happen now against local tarballs: `~/src/perses-spec`
-`perses/graph-query-0` @ `5b604330`, `~/src/perses-shared` `perses/graph-query-0` @ `0d8ee5ec`, same
+`main` @ `d393898` (perses/spec#149 merged; branch `perses/graph-query-0` is at the same commit), `~/src/perses-shared` `perses/graph-query-0` @ `0d8ee5ec`, same
 `npm pack` + `npm install -w korrel8r ... --no-save` technique as PR 2/3a. `getGraphData` is also
 exercised against the live snoflake cluster via `mcp__korrel8r` (Task 9) — development-time only, not
 a CI test.
@@ -49,7 +49,8 @@ their cluster-scoped counterparts; PV/PVC use `RecordCircleOutline`/`CircleOutli
 old panel's dotted/solid-circle distinction. Also renamed spec types
 (`GraphStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem`) throughout canvas and korrel8r to match
 perses/spec#149. Each PR branch still adds exactly one commit (upstream requirement, spec
-`what/system-overview.md` Constraints); heads: 3a `f9a5473e`, 3b `64e05e47`.
+`what/system-overview.md` Constraints); heads after the 2026-12-17 rebase onto the new 1b tip
+`946d9f3c`: 3a `333bfa29`, 3b `00a3c46a` (canvas 342/342, korrel8r 160 pass/3 skip, checks clean).
 
 **Implemented** on `perses/korrel8r-0` (off `perses/graphquery-source-0` @ `aca53fbe`, in
 `~/src/perses-plugins`), a single squashed commit `f357d713`; korrel8r suite 141 passed / 3 skipped (live integration), repo-wide lint/format/type-check/test,

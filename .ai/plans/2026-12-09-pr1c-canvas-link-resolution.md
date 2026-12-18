@@ -12,7 +12,7 @@
 
 **Testing decision (agreed):** positive link behaviour is tested **vitest only** — the real `LinkResolverProvider` with a stub resolver, at component level. No resolver scaffolding is added to the e2e dev app; Playwright additions cover only negative behaviour (see Task 9c).
 
-## Status (synced with `~/src/perses-plugins`, 2026-12-15)
+## Status (synced with `~/src/perses-plugins`, 2026-12-15; **2026-12-17:** 1b was rebased onto `main`@`928c1a9f` → `946d9f3c`; 1c was rebased onto it 2026-12-17 → `733fb681`, canvas 361/361 green)
 
 Attempted the rebase of `perses/link-resolver-1` (`7e672612`) onto 1b's current tip (`22808fa2`,
 after the icons merge): **not clean, and the conflict is semantic, not mechanical.** 1b's model moved

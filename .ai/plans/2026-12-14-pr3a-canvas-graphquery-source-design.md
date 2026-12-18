@@ -17,7 +17,7 @@ work.
 
 **Depends on:** PR 2 released, for the same reason PR 3b does — `GraphData` must be a real,
 published type to import. Development and testing happen now against the local spec tarball
-(`~/src/perses-spec` `perses/graph-query-0` @ `5b604330`), same technique as PR 2's shared side.
+(`~/src/perses-spec` `main` @ `d393898` — perses/spec#149 merged 2026-12-17), same technique as PR 2's shared side.
 
 **Branch base:** `perses/graph-model-0` (2026-12-14: rebased onto `origin/main`@`5862810e`, which
 already includes the icons commit `29810387` — merged upstream, perses/plugins#1005 — so 1b's commit,

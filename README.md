@@ -4,7 +4,7 @@
 >
 > | Upstream                                            | Contents                                                                              | Tracking                                                                                     |
 > |-----------------------------------------------------|---------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-> | [perses/spec](https://github.com/perses/spec)       | `GraphData` query type                                                                | [#149](https://github.com/perses/spec/pull/149)                                              |
+> | [perses/spec](https://github.com/perses/spec)       | `GraphData` query type                                                                | [#149](https://github.com/perses/spec/pull/149) — **merged** 2026-12-17, awaiting release     |
 > | [perses/shared](https://github.com/perses/shared)   | Link resolver API; `GraphQuery` plugin support                                        | [#497](https://github.com/perses/shared/pull/497)                                            |
 > | [perses/plugins](https://github.com/perses/plugins) | Canvas graph features, `GraphQuery` source, Korrel8r datasource + graph query plugins | [#1004](https://github.com/perses/plugins/pull/1004) and PRs 1c, 3a, 3b (stacked, in review) |
 >

@@ -1,5 +1,7 @@
 # Korrel8r Perses Plugins — Specifications
 
+> **Status (2026-12-16): The prototype in this repository is obsolete.** The Korrel8r plugin has been re-implemented upstream: the graph is rendered by the **Canvas panel** and a **GraphQuery** plugin in `perses/plugins`, with a Korrel8r datasource and query plugin on top. This repository no longer produces a shippable plugin; it exists to **co-ordinate the upstream effort** (design, plans and PR tracking in `.ai/plans/`). The `what/` and `how/` specs below describe the obsolete prototype and are kept as historical reference.
+
 Prototype Perses plugin (`@perses-dev/korrel8r-plugin`, module `Korrel8r`) that adds a **Korrel8r Datasource** and a **Korrel8r Graph Panel**. The datasource talks to the Korrel8r REST API (`/api/v1alpha1`) directly or through a Perses HTTP proxy; the panel requests correlation graphs (neighbors or goals) and renders them as an interactive topology. These specs cover both plugins, their CUE schemas, the build/packaging as a module-federation plugin, and the local demo/test tooling.
 
 ## Structure

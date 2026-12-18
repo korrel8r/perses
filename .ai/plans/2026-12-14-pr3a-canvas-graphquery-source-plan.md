@@ -24,16 +24,17 @@ repository (`korrel8r/perses`) is not modified.
 
 **Depends on:** PR 2 released, to import `GraphData`/`GraphStatus`/`GraphBadge`/`GraphMenu`/`GraphMenuItem` for real.
 Development and testing happen now against a local tarball of `~/src/perses-spec`
-`perses/graph-query-0` @ `5b604330` (`cd ts && npm pack --pack-destination /tmp`, then
+`main` @ `d393898` (perses/spec#149 merged 2026-12-17; branch `perses/graph-query-0` is at the same commit) (`cd ts && npm pack --pack-destination /tmp`, then
 `npm install -w canvas /tmp/perses-dev-spec-0.4.0-beta.1.tgz --no-save` from `~/src/perses-plugins`
 — same technique already used and verified for PR 2's shared side). **Do not commit any
 `package.json`/lockfile change from the tarball install** (`--no-save` leaves them untouched); run
 `npm ci` before any real push once a released version is available.
 
-## Status (2026-12-15)
+## Status (2026-12-15; **2026-12-17 note:** base 1b was rebased onto `main`@`928c1a9f` → `946d9f3c`; 3a must rebase onto that before opening)
 
-**Implemented** on `perses/graphquery-source-0` (off `perses/graph-model-0` @ `22808fa2` in
-`~/src/perses-plugins`), a single squashed commit, tip `09fff9ab` (on `perses/graph-model-0` @ `e47c7970`); canvas suite 339/339, type-check, lint, format,
+**Implemented** on `perses/graphquery-source-0` (off `perses/graph-model-0` in
+`~/src/perses-plugins`), a single squashed commit, tip `333bfa29` after the 2026-12-17 rebase onto
+`946d9f3c` (was `09fff9ab` on `e47c7970`); canvas suite 342/342 (2026-12-17), type-check, lint, format,
 license and docs checks clean. Simplified 2026-12-15: `graphData.test.ts` (7 unit tests) dropped as redundant
 with the `CanvasPanel.graphQuery.test.tsx` integration tests — determinism and edge-id disambiguation
 now have no direct coverage. Not pushed; PR stays unopened pending PR 2's release. Deviations:
@@ -111,8 +112,8 @@ line once confirmed.
 
 - [ ] **Step 2: Install the local `GraphData`-bearing spec tarball**
 
-From `~/src/perses-spec/ts`: `npm pack --pack-destination /tmp` (branch `perses/graph-query-0` @
-`5b604330`). From `~/src/perses-plugins`: `npm install -w canvas /tmp/perses-dev-spec-0.4.0-beta.1.tgz
+From `~/src/perses-spec/ts`: `npm pack --pack-destination /tmp` (`main` @ `d393898` — perses/spec#149
+merged; branch `perses/graph-query-0` is at the same commit). From `~/src/perses-plugins`: `npm install -w canvas /tmp/perses-dev-spec-0.4.0-beta.1.tgz
 --no-save`.
 Run: `git status --short` — expect no changes to `canvas/package.json` or the root lockfile.
 

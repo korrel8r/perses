@@ -1,5 +1,7 @@
 # System Overview
 
+> **Obsolete prototype.** Superseded by the upstream Canvas panel + GraphQuery work in `perses/plugins` (see `decisions/0008-upstream-coordination.md` and `.ai/plans/2026-12-09-graph-model-upstream-design.md`). Kept as historical reference.
+
 `@perses-dev/korrel8r-plugin` is a Perses plugin module named `Korrel8r` (directory `korrel8r/`). It contributes two plugins to a Perses server: a **Datasource** plugin (`Korrel8rDatasource`) that is a typed client for the Korrel8r REST API, and a **Panel** plugin (`Korrel8rGraphPanel`) that requests a Korrel8r correlation graph for the dashboard time range and renders it as an interactive topology of classes (nodes) and rule links (edges). It is developed here in the layout of `perses/plugins` ahead of an upstream contribution (design discussion: perses/perses#4814).
 
 ## Behavioral Rules

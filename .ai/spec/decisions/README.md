@@ -31,3 +31,4 @@ Do not edit an accepted decision's substance; supersede it with a new one.
 | 0005 | [Demo as a separate federation entry](0005-demo-entry.md)                                |
 | 0006 | [Mirror the perses/plugins layout](0006-mirror-upstream-layout.md)                       |
 | 0007 | [Select the demo panel entry by environment variable](0007-demo-entry-by-environment.md) |
+| 0008 | [Prototype obsolete; repository co-ordinates the upstream effort](0008-upstream-coordination.md) |

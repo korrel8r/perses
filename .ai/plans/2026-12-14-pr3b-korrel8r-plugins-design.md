@@ -18,9 +18,10 @@ for 3a's Canvas to render. Both PRs live in `perses/plugins`; 3a merges first.
 has anything to attach to), and PR 2 (`GraphData`/`GraphQuery` in `perses/spec` + `perses/shared`)
 being released, before PR 3b can bump its real dependency and open. Neither blocks *building and
 testing* this PR now: development happens in `~/src/perses-plugins`, against local tarballs of the
-PR 2 branches (`~/src/perses-spec` `perses/graph-query-0` @ `5b604330`, `~/src/perses-shared`
+PR 2 branches (`~/src/perses-spec` `main` @ `d393898` — perses/spec#149 merged 2026-12-17, `~/src/perses-shared`
 `perses/graph-query-0` @ `0d8ee5ec`) and the rebased PR 1b/3a branch (`perses/graph-model-0` @
-`22808fa2`, on `origin/main`) — the same technique already used to verify PR 2's shared side.
+`946d9f3c` after the 2026-12-17 rebase onto `main`; 3a/3b still on the pre-rebase tip and need
+rebasing) — the same technique already used to verify PR 2's shared side.
 `getGraphData` can also be exercised against the live snoflake cluster through the `mcp__korrel8r`
 tool, so the conversion logic is validated against a real server, not only fixtures, before any
 upstream PR merges.
